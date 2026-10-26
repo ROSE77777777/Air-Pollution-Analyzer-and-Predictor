@@ -103,11 +103,7 @@ export default function App() {
   const [range, setRange] = useState(7)
   const [tab, setTab] = useState('overview')
   const [running, setRunning] = useState(false)
-  const [prediction, setPrediction] = useState(() => ({
-    key: 'san-diego|pm25',
-    completedAt: `${fmtShort(TODAY)}, 06:00`,
-    forecast: makeForecast('san-diego', POLLUTANTS[0]),
-  }))
+  const [prediction, setPrediction] = useState(null) 
   const timer = useRef()
   useEffect(() => () => clearTimeout(timer.current), [])
 
