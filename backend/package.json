@@ -1,0 +1,31 @@
+{
+  "name": "air-pollution-analyzer-and-predictor",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ROSE77777777/Air-Pollution-Analyzer-and-Predictor.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/ROSE77777777/Air-Pollution-Analyzer-and-Predictor/issues"
+  },
+  "homepage": "https://github.com/ROSE77777777/Air-Pollution-Analyzer-and-Predictor#readme",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
