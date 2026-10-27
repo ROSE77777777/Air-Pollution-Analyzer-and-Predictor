@@ -164,7 +164,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className="container" id="overview">
+        {tab === 'sources' ? ( <DataSourcesPage />) : (
+        <main className="container" id="overview">
         <section className="hero">
           <div>
             <h1>A clearer view of the air ahead.</h1>
@@ -353,8 +354,10 @@ export default function App() {
           </div>
           <div className="footer-right">
             <div className="footer-links">
-              <a href="https://openaq.org" target="_blank" rel="noreferrer">OpenAQ observations <ArrowIcon /></a>
-              <a href="https://cds.climate.copernicus.eu/" target="_blank" rel="noreferrer">ERA5 weather <ArrowIcon /></a>
+              <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">
+              Open-Meteo <ArrowIcon /></a>
+              <a href="https://www.epa.gov/outdoor-air-quality-data/download-daily-data" target="_blank" rel="noreferrer">
+              EPA AQS Pre-Generated Data Files <ArrowIcon /></a>
               <a href="https://www.who.int/publications/i/item/9789240034228" target="_blank" rel="noreferrer">
                 WHO guidelines <ArrowIcon />
               </a>
@@ -363,7 +366,263 @@ export default function App() {
           </div>
         </footer>
       </main>
+        )}
     </div>
+  )
+}
+
+function DataSourcesPage() {
+  const sources = [
+    {
+      title: 'Open-Meteo',
+      tag: 'Weather input',
+      subtitle: 'Forecast and historical weather API',
+      category: 'WEATHER / FORECAST',
+      description:
+        'Forecast and historical weather data through APIs, including temperature, humidity and wind.',
+      reason:
+        'Weather patterns help explain how particles disperse or accumulate over time.',
+      caveat:
+        'API variables, spatial resolution and historical coverage are not confirmed.',
+      link: 'https://open-meteo.com/en/docs',
+      linkLabel: 'open-meteo.com',
+      weather: true,
+    },
+    {
+      title: 'EPA AQS Pre-Generated Data Files',
+      tag: 'Observation input',
+      subtitle: 'Bulk air-quality monitoring records',
+      category: 'AIR QUALITY RECORDS',
+      description:
+        'Downloadable bulk air-quality monitoring records, including hourly, daily and annual summaries, grouped by pollutant and year.',
+      reason:
+        'Bulk records provide a foundation for historical pollutant trends and station metadata.',
+      caveat:
+        'Downloaded files, selected pollutants, years and station coverage are not confirmed.',
+      link: 'https://aqs.epa.gov/aqsweb/airdata/download_files.html',
+      linkLabel: 'EPA AQS Pre-Generated Data Files',
+    },
+    {
+      title: 'EPA Download Daily Data',
+      tag: 'Observation input',
+      subtitle: 'Daily criteria-pollutant summaries',
+      category: 'AIR QUALITY RECORDS',
+      description:
+        'Daily criteria-pollutant summary statistics by monitor and geography, supplemented with preliminary AirNow data where AQS records are not yet available.',
+      reason:
+        'Recent daily summaries help fill gaps in observation coverage and support short-term concentration context.',
+      caveat:
+        'Query parameters, geography filters and preliminary AirNow usage are not confirmed.',
+      link: 'https://www.epa.gov/outdoor-air-quality-data/download-daily-data',
+      linkLabel: 'EPA Download Daily Data',
+    },
+  ]
+
+  return (
+    <main className="container sources-page" id="sources">
+      <section className="sources-hero">
+        <div>
+          <h1>The data behind the outlook.</h1>
+          <p>
+            Where our source framework comes from, what it contributes,
+            and what to keep in mind.
+          </p>
+        </div>
+
+        <div className="sources-meta">
+          <strong>SOURCE FRAMEWORK</strong>
+          <span>Two input categories · One guideline reference</span>
+        </div>
+      </section>
+
+      <div className="sources-notice">
+        <ShieldIcon />
+        <p>
+          An illustrative demonstration, not a live data feed. Dashboard
+          values are illustrative; dataset ingestion and implementation
+          details are not verified.
+        </p>
+      </div>
+
+      <section className="sources-section">
+        <div className="sources-section-heading">
+          <h2>Three sources. Distinct roles.</h2>
+          <span>The framework behind this demonstration</span>
+        </div>
+
+        <div className="source-grid">
+          {sources.map((source) => (
+            <article className="source-card" key={source.title}>
+              <div className="source-card-top">
+                <span className="source-icon">
+                  {source.weather ? <WeatherIcon /> : <LayersIcon />}
+                </span>
+                <span className="source-tag">{source.tag}</span>
+              </div>
+
+              <h3>{source.title}</h3>
+              <p className="source-subtitle">{source.subtitle}</p>
+
+              <div className="source-category">{source.category}</div>
+              <p className="source-description">{source.description}</p>
+
+              <h4>Why it matters</h4>
+              <p className="source-reason">{source.reason}</p>
+
+              <div className="source-card-bottom">
+                <p>{source.caveat}</p>
+                <a href={source.link} target="_blank" rel="noreferrer">
+                  {source.linkLabel} <ArrowIcon />
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="workflow-card">
+        <div className="sources-section-heading">
+          <h2>From observations to a day ahead</h2>
+          <span>Conceptual path · Not a verified pipeline</span>
+        </div>
+
+        <div className="workflow-steps">
+          <div className="workflow-step">
+            <WeatherIcon />
+            <div>
+              <h3>Weather input</h3>
+              <p>
+                Forecast and historical weather data from Open-Meteo.
+              </p>
+            </div>
+          </div>
+
+          <span className="workflow-arrow">→</span>
+
+          <div className="workflow-step">
+            <LayersIcon />
+            <div>
+              <h3>Observation input</h3>
+              <p>
+                Air-quality records from EPA AQS Pre-Generated Data
+                Files and EPA Download Daily Data.
+              </p>
+            </div>
+          </div>
+
+          <span className="workflow-arrow">→</span>
+
+          <div className="workflow-step workflow-step-result">
+            <SparkleIcon />
+            <div>
+              <h3>PM2.5 daily-mean forecast</h3>
+              <p>
+                An illustrative next-day estimate in µg/m³, shown with
+                forecast uncertainty.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="workflow-guideline">
+          <ShieldIcon />
+          <strong>WHO guidelines → interpretation</strong>
+          <span>
+            Used to contextualize the displayed concentration after
+            prediction; not fed into the model.
+          </span>
+        </div>
+      </section>
+
+      <section className="sources-bottom-grid">
+        <article className="sources-info-card">
+          <h2><LayersIcon /> Coverage has limits</h2>
+          <ul>
+            <li>
+              <strong>Weather is context, not a street-level measurement</strong>
+              <p>
+                Open-Meteo represents conditions at a grid point. Local
+                conditions may differ; forecast and historical weather
+                data are not a live weather feed.
+              </p>
+            </li>
+            <li>
+              <strong>Observation availability and quality vary by provider and location</strong>
+              <p>
+                EPA AQS Pre-Generated Data Files and EPA Download Daily
+                Data are access routes to overlapping EPA records.
+                Station coverage, pollutant selection and preliminary
+                AirNow usage have not been verified.
+              </p>
+            </li>
+            <li>
+              <strong>A forecast is an estimate</strong>
+              <p>
+                Missing observations, changing conditions and preliminary
+                data can affect predictions. An uncertainty range is not
+                a guarantee.
+              </p>
+            </li>
+          </ul>
+        </article>
+
+        <article className="sources-info-card sources-unconfirmed">
+          <h2><ShieldIcon /> What is not yet confirmed</h2>
+          <p>
+            These are source references, not evidence of a completed
+            data integration. The following details remain unverified:
+          </p>
+          <ul className="unconfirmed-list">
+            <li>Open-Meteo API variables and resolution</li>
+            <li>Station selection and sample counts</li>
+            <li>EPA AQS file selection and years</li>
+            <li>Preliminary AirNow usage and validation</li>
+            <li>EPA Download Daily Data query parameters</li>
+            <li>Ingestion cadence and attribution terms</li>
+          </ul>
+          <p className="sources-disclaimer">
+            Consult each source’s documentation and terms before reusing
+            data. This project is not live monitoring or health advice.
+          </p>
+        </article>
+      </section>
+
+      <footer className="sources-footer">
+        <div>
+          <strong>aeris / Air quality prediction project</strong>
+          <p>
+            Illustrative data and forecast · Not live monitoring data
+            or health advice.
+          </p>
+        </div>
+
+        <div className="sources-footer-right">
+          <div>
+            <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">
+              Open-Meteo <ArrowIcon />
+            </a>
+            <a href="https://www.epa.gov/outdoor-air-quality-data/download-daily-data" target="_blank" rel="noreferrer">
+              EPA AQS Pre-Generated Data Files <ArrowIcon />
+            </a>
+            <a href="https://www.who.int/publications/i/item/9789240034228" target="_blank" rel="noreferrer">
+              WHO guidelines <ArrowIcon />
+            </a>
+          </div>
+          <p>Source framework for this demonstration · Model v1.2</p>
+        </div>
+      </footer>
+    </main>
+  )
+}
+
+function WeatherIcon() {
+  return (
+    <Svg>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v2M12 18v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42" />
+      <path d="M3 15a4 4 0 0 1 4-4h1" />
+      <path d="M15 7h.01M19 10h.01" />
+    </Svg>
   )
 }
 
