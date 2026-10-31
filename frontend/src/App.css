@@ -618,6 +618,454 @@
 .outlook-empty svg {
   color: var(--green-500);
 }
+
+/* ---------- Weather graph --------- */
+.wcompare {
+  margin-top: 26px;
+  padding: 28px 30px 30px;
+}
+.wc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.wcompare h2 {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--green-900);
+}
+.wc-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.wc-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr);
+  align-items: start;
+  gap: 18px;
+  margin-top: 22px;
+}
+.wc-panel {
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--green-100);
+}
+.wc-panel h3 {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--green-900);
+}
+.wc-pill {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+ 
+/* Picker */
+.wc-picker-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.wc-collapse {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.wc-collapse strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.wc-collapse small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.wc-chevron {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.wc-chevron.is-open {
+  transform: rotate(180deg);
+}
+.wc-selectall {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.wc-list {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+.wc-group {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.wc-group:last-child {
+  margin-bottom: 0;
+}
+.wc-group legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.wc-group legend span {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wc-group legend small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.wc-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.wc-option:hover {
+  border-color: var(--green-300);
+}
+.wc-option.is-on {
+  border-color: var(--green-700);
+  background: var(--green-50);
+  color: var(--ink);
+}
+.wc-option input,
+.wc-selectall input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--green-800);
+  cursor: pointer;
+}
+.wc-option:focus-within,
+.wc-selectall:focus-within,
+.wc-collapse:focus-visible {
+  outline: 2px solid var(--green-300);
+  outline-offset: 2px;
+}
+ 
+/* Chart panel */
+.wc-chart-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.wc-units {
+  flex: none;
+  background: #fff;
+}
+.wc-units button.is-active {
+  background: var(--green-800);
+  color: #fff;
+}
+ 
+.wc-legend-item i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+ 
+.wc-chart .c-grid {
+  stroke: rgba(31, 75, 52, 0.1);
+}
+ 
+.wc-col-sel {
+  fill: rgba(255, 255, 255, 0.55);
+}
+.wc-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.wc-axis-title {
+  transition: color 0.15s;
+}
+.wc-tick-real {
+  font-weight: 600;
+}
+.wc-series circle {
+  cursor: pointer;
+}
+.wc-series .wc-series-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  opacity: 1;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.wc-series path {
+  stroke-width: 1.8;
+  opacity: 0.85;
+  transition: opacity 0.15s;
+}
+.wc-series circle {
+  transition: opacity 0.15s;
+}
+.wc-series.is-dim path,
+.wc-series.is-dim circle {
+  opacity: 0.15;
+}
+.wc-axis-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+  margin-bottom: 4px;
+}
+.wc-axis-row .chart-unit {
+  margin-bottom: 0;
+}
+.wc-pin {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 8px;
+  border: 1px solid var(--green-300);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  color: var(--green-800);
+  cursor: pointer;
+}
+.wc-pin span {
+  margin-left: 2px;
+  font-size: 15px;
+  line-height: 1;
+}
+.wc-pin:hover {
+  background: var(--green-50);
+}
+.wc-plot {
+  position: relative;
+}
+.wc-tip {
+  position: absolute;
+  z-index: 2;
+  min-width: 170px;
+  max-width: min(340px, 80vw);
+  width: max-content;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(28, 42, 34, 0.12);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  pointer-events: none;
+  transform: translate(16px, -50%);
+}
+.wc-tip.is-left {
+  transform: translate(calc(-100% - 16px), -50%);
+}
+/* the all-factors list hangs down from the top of the chart instead of centring on a point */
+.wc-tip.is-list {
+  transform: translate(16px, 0);
+}
+.wc-tip.is-list.is-left {
+  transform: translate(calc(-100% - 16px), 0);
+}
+.wc-tip-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.wc-tip-row {
+  display: grid;
+  grid-template-columns: 9px 1fr auto;
+  align-items: center;
+  column-gap: 7px;
+  padding: 2px 0;
+}
+.wc-tip-row i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.wc-tip-row span {
+  white-space: nowrap;
+}
+.wc-tip-row strong {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.wc-tip-row em {
+  grid-column: 2 / -1;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.wc-legend-item.is-pinned {
+  font-weight: 600;
+  color: var(--ink);
+}
+.wc-legend-item:not(.is-off) {
+  cursor: pointer;
+}
+/* ONE FACTOR SELECTED: hide the others, since they'd be on the wrong scale */
+.wc-chart svg.is-zoomed .wc-series.is-dim {
+  display: none;
+}
+/* faded lines can't grab the hover, so the zoomed view doesn't flicker */
+.wc-series.is-dim {
+  pointer-events: none;
+}
+.wc-series.is-focus path:not(.wc-series-hit) {
+  stroke-width: 2.6;
+  opacity: 1;
+}
+.wc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 16px;
+}
+.wc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: default;
+  transition: opacity 0.15s;
+}
+.wc-legend-item.is-dim {
+  opacity: 0.4;
+}
+.wc-legend-item.is-off {
+  color: var(--muted);
+}
+.wc-legend-item.is-off i {
+  opacity: 0.45;
+}
+.wc-foot {
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.wc-empty {
+  display: grid;
+  place-items: center;
+  height: 300px;
+  margin-top: 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 14px;
+  color: var(--muted);
+}
+ 
+.wc-strip {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(31, 75, 52, 0.1);
+}
+.wc-strip svg {
+  display: block;
+}
+.wc-strip-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.wc-strip-label i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+ 
+.wc-strip-val {
+  font-size: 11px;
+  fill: var(--muted);
+}
+ 
+.wc-arrow circle {
+  fill: #fff;
+  stroke: rgba(31, 75, 52, 0.15);
+}
+.wc-arrow path {
+  fill: var(--green-700);
+}
+ 
+@media (max-width: 1100px) {
+  .wc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .wcompare {
+    padding: 20px 18px;
+  }
+  .wc-head,
+  .wc-chart-top {
+    flex-direction: column;
+  }
+  .wc-panel {
+    padding: 16px;
+  }
+ 
+}
  
 /* ---------- Info row ---------- */
 .info {

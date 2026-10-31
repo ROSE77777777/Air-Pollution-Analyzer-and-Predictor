@@ -11,8 +11,7 @@ const LOCATIONS = [{ id: 'san-diego', name: 'San Diego', region: 'California' }]
 // `who` = WHO 2021 24-hour guideline (µg/m³)
 const POLLUTANTS = [
   { id: 'pm25', code: 'PM2.5', name: 'Fine particles', who: 15, base: 15, noun: 'Fine particle levels' },
-  { id: 'pm10', code: 'PM10', name: 'Coarse particles', who: 45, base: 32, noun: 'Coarse particle levels' },
-  { id: 'no2', code: 'NO₂', name: 'Nitrogen dioxide', who: 25, base: 20, noun: 'Nitrogen dioxide levels' },
+  { id: 'o3', code: 'Ozone', name: 'Inorganic gas', who: 100, base: 60, noun: 'Ozone' }
 ]
 
 const UNIT = 'µg/m³'
@@ -332,6 +331,8 @@ export default function App() {
           </aside>
         </section>
 
+        <WeatherComparison loc={loc} endDate={LAST_OBSERVED} />
+
         <section className="info" id="methodology">
           <Info icon={<LeafIcon />} kicker="Understanding the pollutant" title="Small particles. Meaningful context.">
             PM2.5 describes particles smaller than 2.5 micrometres. Lower concentrations mean less fine-particle
@@ -631,6 +632,546 @@ function headline(change, isTomorrow) {
   if (Math.abs(change) < 2) return `Much the same as ${day}`
   if (change < 0) return `${change < -20 ? 'Noticeably' : 'A little'} clearer than ${day}`
   return `${change > 20 ? 'Noticeably' : 'A little'} hazier than ${day}`
+}
+
+/* ------- WEATHER FACTORS COMPARISON ------- */
+// The 11 Open-Meteo daily weather variables.
+// `api`       = Open-Meteo daily variable name (also the field name the backend should send)
+// `unit`      = unit the backend sends (Open-Meteo with wind_speed_unit=ms)
+// `indexable` = false when the factor can't be drawn as a line (wind direction is an angle)
+const COMPARE_FACTORS = [
+  { id: 'temp_max', api: 'temperature_2m_max', label: 'Max temp', group: 'Temperature', unit: '°C', temp: true, color: '#1f4b34' },
+  { id: 'temp_min', api: 'temperature_2m_min', label: 'Min temp', group: 'Temperature', unit: '°C', temp: true, color: '#7fae86' },
+  { id: 'rh_mean', api: 'relative_humidity_2m_mean', label: 'Mean relative humidity', group: 'Relative humidity', unit: '%', color: '#2f6b4a' },
+  { id: 'rh_min', api: 'relative_humidity_2m_min', label: 'Min relative humidity', group: 'Relative humidity', unit: '%', color: '#4f8fa0' },
+  { id: 'wind_mean', api: 'wind_speed_10m_mean', label: 'Mean wind speed', group: 'Wind', unit: 'm/s', color: '#b0732e' },
+  { id: 'wind_max', api: 'wind_speed_10m_max', label: 'Max wind speed', group: 'Wind', unit: 'm/s', color: '#c9a15b' },
+  { id: 'gusts_max', api: 'wind_gusts_10m_max', label: 'Max wind gusts', group: 'Wind', unit: 'm/s', color: '#8a5a22' },
+  {
+    id: 'wind_dir', api: 'wind_direction_10m_dominant', label: 'Dominant wind direction', group: 'Wind', unit: '°', color: '#9c8f7a',
+    indexable: false, strip: true, why: 'Wind direction is an angle, so it’s shown as arrows below the chart instead of a line.',
+  },
+  { id: 'precip', api: 'precipitation_sum', label: 'Precipitation sum', group: 'Precipitation', unit: 'mm', color: '#5e9a6c' },
+  { id: 'pressure', api: 'surface_pressure_mean', label: 'Mean surface pressure', group: 'Surface pressure', unit: 'hPa', color: '#5f9a72' },
+  { id: 'radiation', api: 'shortwave_radiation_sum', label: 'Shortwave radiation sum', group: 'Solar radiation', unit: 'MJ/m²', color: '#d4b06a' },
+]
+const COMPARE_GROUPS = [...new Set(COMPARE_FACTORS.map((f) => f.group))]
+const DEFAULT_COMPARE = ['temp_max', 'temp_min', 'rh_mean', 'wind_mean', 'wind_max', 'precip', 'pressure']
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+
+/*
+ * BACKEND HAND-OFF
+ * Replace the body of this function with a call to the backend.
+ * It must resolve to one row per day, oldest first:
+ *   [{ date: '2026-10-13', temperature_2m_max: 22.4, temperature_2m_min: 14.8, ... }, ...]
+ * Units: °C, %, m/s, degrees, mm, hPa, MJ/m². Use null for missing values.
+ */
+async function getWeatherWeek(loc, endDate, days = 7) {
+  // SAMPLE DATA (remove once the backend is connected)
+  const r = seed(loc.id + toISO(endDate) + 'weather')
+  const base = {
+    temperature_2m_max: 22, temperature_2m_min: 15, relative_humidity_2m_mean: 70, relative_humidity_2m_min: 48,
+    wind_speed_10m_mean: 3.2, wind_speed_10m_max: 5.5, wind_gusts_10m_max: 9, wind_direction_10m_dominant: 260,
+    precipitation_sum: 0, surface_pressure_mean: 1012, shortwave_radiation_sum: 14,
+  }
+  return Array.from({ length: days }, (_, i) => {
+    const date = toISO(addDays(endDate, i - days + 1))
+    const wobble = (scale) => (r() - 0.5) * scale
+    const rain = r() > 0.8 ? round1(r() * 4) : 0
+    return {
+      date,
+      temperature_2m_max: round1(base.temperature_2m_max + Math.sin(i / 1.4) * 1.6 + wobble(1.5)),
+      temperature_2m_min: round1(base.temperature_2m_min + Math.sin(i / 1.6) * 1 + wobble(1)),
+      relative_humidity_2m_mean: Math.round(base.relative_humidity_2m_mean + wobble(14)),
+      relative_humidity_2m_min: Math.round(base.relative_humidity_2m_min + wobble(18)),
+      wind_speed_10m_mean: round1(base.wind_speed_10m_mean + wobble(1.4)),
+      wind_speed_10m_max: round1(base.wind_speed_10m_max + wobble(2.4)),
+      wind_gusts_10m_max: round1(base.wind_gusts_10m_max + wobble(4)),
+      wind_direction_10m_dominant: i === 5 ? 62 : Math.round((base.wind_direction_10m_dominant + wobble(60) + 360) % 360),
+      precipitation_sum: i === 2 ? 3.2 : i === 3 ? 0.6 : rain,
+      surface_pressure_mean: round1(base.surface_pressure_mean + wobble(6)),
+      shortwave_radiation_sum: round1(base.shortwave_radiation_sum + wobble(5)),
+    }
+  })
+}
+
+const cToF = (c) => (c * 9) / 5 + 32
+
+// DATE
+const parseISO = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+// GRAPH LINE SMOOTH CURVE
+// never curves past the real data points
+function monotonePath(pts) {
+  const n = pts.length
+  if (n < 3) return `M${pts.map((p) => `${p.x},${p.y}`).join(' L')}`
+  const d = [] // slope of each segment
+  for (let i = 0; i < n - 1; i++) d.push((pts[i + 1].y - pts[i].y) / (pts[i + 1].x - pts[i].x))
+  const m = [d[0]]
+  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2)
+  m.push(d[n - 2])
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) {
+      m[i] = 0
+      m[i + 1] = 0
+      continue
+    }
+    const a = m[i] / d[i]
+    const b = m[i + 1] / d[i]
+    const r = a * a + b * b
+    if (r > 9) {
+      const t = 3 / Math.sqrt(r)
+      m[i] = t * a * d[i]
+      m[i + 1] = t * b * d[i]
+    }
+  }
+  let path = `M${pts[0].x},${pts[0].y}`
+  for (let i = 0; i < n - 1; i++) {
+    const h = (pts[i + 1].x - pts[i].x) / 3
+    path += ` C${pts[i].x + h},${pts[i].y + m[i] * h} ${pts[i + 1].x - h},${pts[i + 1].y - m[i + 1] * h} ${pts[i + 1].x},${pts[i + 1].y}`
+  }
+  return path
+}
+
+// Value as shown to the reader, in the chosen temperature unit
+function displayValue(f, v, tempUnit) {
+  if (v == null) return '—'
+  if (f.id === 'wind_dir') return `${Math.round(v)}° ${COMPASS[Math.round(v / 45) % 8]}${isOffshore(v) ? ' · offshore' : ''}`
+  if (f.temp) return `${(tempUnit === 'F' ? cToF(v) : v).toFixed(1)} °${tempUnit}`
+  if (f.unit === '%') return `${Math.round(v)}%`
+  return `${v.toFixed(1)} ${f.unit}`
+}
+const unitLabel = (f, tempUnit) => (f.temp ? `°${tempUnit}` : f.unit)
+
+function WeatherComparison({ loc, endDate }) {
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState(false)
+  const [selected, setSelected] = useState(DEFAULT_COMPARE)
+  const [listOpen, setListOpen] = useState(true)
+  const [tempUnit, setTempUnit] = useState('F')
+  const [focus, setFocus] = useState(null) // factor being previewed (hovered)
+  const [pinned, setPinned] = useState(null) // factor clicked to stay zoomed
+  const togglePin = (id) => setPinned((p) => (p === id ? null : id))
+
+  // Esc unpins
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && setPinned(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    setRows(null)
+    setError(false)
+    getWeatherWeek(loc, endDate)
+      .then((data) => alive && setRows(data))
+      .catch(() => alive && setError(true))
+    return () => {
+      alive = false
+    }
+  }, [loc, endDate])
+
+  const chosen = COMPARE_FACTORS.filter((f) => selected.includes(f.id))
+  const allOn = selected.length === COMPARE_FACTORS.length
+  const toggle = (id) => {
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+    if (pinned === id) setPinned(null) // unticking a pinned factor unpins it
+  }
+
+  // Each factor scaled to its own week: lowest day = 0, highest day = 100.
+  // A factor that didn't change at all sits in the middle (50).
+  const series = useMemo(() => {
+    if (!rows) return []
+    return chosen.map((f) => {
+      if (f.indexable === false) return { f, points: null, why: f.why }
+      const vals = rows.map((row) => row[f.api]).filter((v) => v != null)
+      if (!vals.length) return { f, points: null, why: `No ${f.label.toLowerCase()} data this week.` }
+      const min = Math.min(...vals)
+      const max = Math.max(...vals)
+      const scale = (v) => (max === min ? 50 : ((v - min) / (max - min)) * 100)
+      return { f, min, max, points: rows.map((row) => (row[f.api] == null ? null : scale(row[f.api]))) }
+    })
+  }, [rows, selected]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const firstDate = rows ? parseISO(rows[0].date) : null
+  const lastDate = rows ? parseISO(rows.at(-1).date) : null
+  const skipped = series.filter((s) => !s.points)
+
+  return (
+    <section className="card wcompare" aria-labelledby="wcompare-title">
+      <div className="wc-head">
+        <div>
+          <h2 id="wcompare-title">Weather factors comparison</h2>
+          <p className="sub">
+            {loc.name}
+            {firstDate && ` · ${firstDate.getDate()}–${fmtShort(lastDate)} ${lastDate.getFullYear()}`} · Select the
+            factors shown on the weekly graph and review their relevance to air quality.
+          </p>
+        </div>
+        <span className="wc-badge"><span className="dot" /> Illustrative example data</span>
+      </div>
+
+      <div className="wc-grid">
+        {/* ---- Factor picker ---- */}
+        <div className="wc-panel wc-picker">
+          <div className="kicker">Select factors to display</div>
+          <h3>Choose the weather metrics you want to compare</h3>
+          <span className="wc-pill">{selected.length} selected</span>
+
+          <div className="wc-picker-bar">
+            <button
+              className="wc-collapse"
+              aria-expanded={listOpen}
+              aria-controls="wc-factor-list"
+              onClick={() => setListOpen((o) => !o)}
+            >
+              <span>
+                <strong>Select all that apply</strong>
+                <small>{selected.length} of {COMPARE_FACTORS.length} metrics selected</small>
+              </span>
+              <ChevronIcon className={`wc-chevron ${listOpen ? 'is-open' : ''}`} />
+            </button>
+            <label className="wc-selectall">
+              <input
+                type="checkbox"
+                checked={allOn}
+                ref={(el) => el && (el.indeterminate = selected.length > 0 && !allOn)}
+                onChange={() => setSelected(allOn ? [] : COMPARE_FACTORS.map((f) => f.id))}
+              />
+              <span>Select all</span>
+            </label>
+          </div>
+
+          {listOpen && (
+            <div className="wc-list" id="wc-factor-list">
+              {COMPARE_GROUPS.map((g) => {
+                const items = COMPARE_FACTORS.filter((f) => f.group === g)
+                const on = items.filter((f) => selected.includes(f.id)).length
+                return (
+                  <fieldset key={g} className="wc-group">
+                    <legend>
+                      <span>{g}</span>
+                      <small>{on} of {items.length} selected</small>
+                    </legend>
+                    {items.map((f) => (
+                      <label key={f.id} className={`wc-option ${selected.includes(f.id) ? 'is-on' : ''}`}>
+                        <input type="checkbox" checked={selected.includes(f.id)} onChange={() => toggle(f.id)} />
+                        <span>{f.label}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* ---- Chart ---- */}
+        <div className="wc-panel wc-chart-panel">
+          <div className="wc-chart-top">
+            <div>
+              <div className="kicker">Weekly comparison</div>
+              <h3>How each factor moved this week</h3>
+              <span className="wc-pill">Each line runs from its weekly low to high · hover a line for real values</span>
+            </div>
+            <div className="segmented wc-units" role="group" aria-label="Temperature unit">
+              {['C', 'F'].map((u) => (
+                <button key={u} className={tempUnit === u ? 'is-active' : ''} aria-pressed={tempUnit === u} onClick={() => setTempUnit(u)}>
+                  °{u}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {error ? (
+            <div className="wc-empty">Weather data couldn’t be loaded.</div>
+          ) : !rows ? (
+            <div className="wc-empty">Loading weather data…</div>
+          ) : (
+            <>
+              <IndexChart
+                rows={rows}
+                series={series.filter((s) => s.points)}
+                factors={chosen}
+                showWind={selected.includes('wind_dir')}
+                focus={focus}
+                onFocusSeries={setFocus}
+                pinned={pinned}
+                onTogglePin={togglePin}
+                tempUnit={tempUnit}
+              />
+
+              <div className="wc-legend">
+                {series.map(({ f, points }) => (
+                  <button
+                    key={f.id}
+                    className={`wc-legend-item ${points ? '' : 'is-off'} ${(pinned ?? focus) && (pinned ?? focus) !== f.id ? 'is-dim' : ''} ${pinned === f.id ? 'is-pinned' : ''}`}
+                    aria-pressed={points ? pinned === f.id : undefined}
+                    onMouseEnter={() => points && setFocus(f.id)}
+                    onMouseLeave={() => setFocus(null)}
+                    onFocus={() => points && setFocus(f.id)}
+                    onBlur={() => setFocus(null)}
+                    onClick={() => points && togglePin(f.id)}
+                  >
+                    <i style={{ background: f.color }} />
+                    {f.label} ({unitLabel(f, tempUnit)}){!points && ' · arrows below chart'}
+                  </button>
+                ))}
+              </div>
+              <p className="wc-foot">
+                Lines are scaled so each factor’s lowest day this week is at the bottom and its highest at the top, so
+                they show when things rose and fell, not by how much. Hover the chart to see each day’s values. Click a line
+                or legend item to pin it in its real units; click again, use ×, or press Esc to unpin.
+                {skipped.map((s) => ` ${s.why}`).join('')}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function IndexChart({ rows, series, factors, focus, onFocusSeries, pinned, onTogglePin, tempUnit, showWind }) {
+  const wrapRef = useRef(null)
+  const W = Math.max(useWidth(wrapRef), 280)
+  const H = 300
+  const pad = { l: 52, r: 12, t: 12, b: 30 }
+  const n = rows.length
+  const colW = (W - pad.l - pad.r) / n
+  const x = (i) => pad.l + colW * (i + 0.5)
+  const [hoverDay, setHoverDay] = useState(null)
+
+  // Lines are plotted on a 0–100 scale: each factor's weekly low = 0, weekly high = 100.
+  // Normal view: axis shows "Low" and "High".
+  // A hovered or pinned factor: the axis zooms to that factor and is labelled in its real units.
+  const activeId = pinned ?? focus
+  const active = series.find((s) => s.f.id === activeId)
+  let lo, hi, ticks, tickLabel
+  if (active) {
+    const { f, min, max } = active
+    const toShown = (v) => (f.temp && tempUnit === 'F' ? cToF(v) : v) // backend unit -> displayed unit
+    const fromShown = (v) => (f.temp && tempUnit === 'F' ? ((v - 32) * 5) / 9 : v)
+    const toPlot = (shown) => (max === min ? 50 : ((fromShown(shown) - min) / (max - min)) * 100)
+    let rMin = toShown(min)
+    let rMax = toShown(max)
+    const spread = Math.max(rMax - rMin, Math.abs(rMax) * 0.02, 1)
+    rMin -= spread * 0.15
+    rMax += spread * 0.15
+    if (['mm', '%', 'm/s', 'MJ/m²'].includes(f.unit)) rMin = Math.max(0, rMin) // can't go below 0
+    const step = niceStep(rMax - rMin)
+    const start = Math.floor(rMin / step) * step
+    const end = Math.ceil(rMax / step) * step
+    const realTicks = []
+    for (let t = start; t <= end + step / 2; t += step) realTicks.push(+t.toFixed(6))
+    ;[lo, hi] = [toPlot(start), toPlot(end)].sort((a, b) => a - b)
+    ticks = realTicks.map(toPlot)
+    const decimals = Number.isInteger(step) ? 0 : step < 0.1 ? 2 : 1
+    tickLabel = (t) => realTicks[ticks.indexOf(t)].toFixed(decimals)
+  } else {
+    lo = -10
+    hi = 110
+    ticks = [0, 50, 100]
+    tickLabel = (t) => (t === 0 ? 'Low' : t === 100 ? 'High' : '')
+  }
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / (hi - lo))
+  const plotBottom = H - pad.b
+
+  // Which day is under the pointer (anywhere in its column)
+  const onMove = (e) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    const i = Math.floor((e.clientX - box.left - pad.l) / colW)
+    setHoverDay(i >= 0 && i < n ? i : null)
+  }
+  const leaveChart = () => {
+    setHoverDay(null)
+    onFocusSeries(null)
+  }
+
+  // Tooltip content for the hovered day
+  let tip = null
+  if (hoverDay != null) {
+    const row = rows[hoverDay]
+    const prev = rows[hoverDay - 1]
+    if (active) {
+      const { f, points } = active
+      const v = row[f.api]
+      const p = prev?.[f.api]
+      let change = null
+      if (v != null && p != null && f.id !== 'wind_dir') {
+        const shownDiff = f.temp && tempUnit === 'F' ? (v - p) * 1.8 : v - p
+        const unit = unitLabel(f, tempUnit)
+        const sign = shownDiff > 0 ? '+' : shownDiff < 0 ? '−' : '±'
+        change = `${sign}${Math.abs(shownDiff).toFixed(f.unit === '%' ? 0 : 1)}${unit === '%' ? ' pts' : ` ${unit}`} vs day before`
+      }
+      tip = {
+        top: points[hoverDay] == null ? pad.t + 20 : y(points[hoverDay]),
+        title: fmtLong(parseISO(row.date)),
+        rows: [{ f, value: displayValue(f, v, tempUnit), change }],
+      }
+    } else {
+      tip = {
+        list: true,
+        top: pad.t,
+        title: fmtLong(parseISO(row.date)),
+        // every selected factor, including wind direction (which has no line)
+        rows: factors.map((f) => ({ f, value: displayValue(f, row[f.api], tempUnit) })),
+      }
+    }
+  }
+
+  return (
+    <div className="chart wc-chart" ref={wrapRef}>
+      <div className="wc-axis-row">
+        <div className="chart-unit wc-axis-title" style={active ? { color: active.f.color } : undefined}>
+          {active
+            ? `${active.f.label} · actual values (${unitLabel(active.f, tempUnit)})`
+            : 'Weekly low to high · hover a line to preview it, click to pin it'}
+        </div>
+        {pinned && active && (
+          <button className="wc-pin" onClick={() => onTogglePin(pinned)} aria-label={`Unpin ${active.f.label}`}>
+            Pinned <span aria-hidden="true">×</span>
+          </button>
+        )}
+      </div>
+      <div className="wc-plot">
+        <svg
+          className={active ? 'is-zoomed' : ''}
+          onMouseMove={onMove}
+          onMouseLeave={leaveChart}
+          width={W}
+          height={H}
+          role="img"
+          aria-label="Weather factors over the week, each scaled from its weekly low to high"
+        >
+          <defs>
+            <clipPath id="wc-plot">
+              <rect x={pad.l} y={pad.t - 6} width={W - pad.l - pad.r} height={H - pad.t - pad.b + 12} />
+            </clipPath>
+          </defs>
+          {hoverDay != null && (
+            <rect className="wc-col-sel" x={pad.l + colW * hoverDay} y={pad.t} width={colW} height={plotBottom - pad.t} rx="6" />
+          )}
+          {ticks.map((t) => (
+            <g key={t}>
+              <line className="c-grid" x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} />
+              <text
+                className={`c-tick ${active ? 'wc-tick-real' : ''}`}
+                style={active ? { fill: active.f.color } : undefined}
+                x={pad.l - 10}
+                y={y(t) + 4}
+                textAnchor="end"
+              >
+                {tickLabel(t)}
+              </text>
+            </g>
+          ))}
+          {rows.map((row, i) => (
+            <text key={row.date} className={`c-xlabel ${i === hoverDay ? 'is-f' : ''}`} x={x(i)} y={H - 6} textAnchor="middle">
+              {/* narrow screens: day number only, month on the first label */}
+              {colW >= 56 || i === 0 ? fmtShort(parseISO(row.date)) : parseISO(row.date).getDate()}
+            </text>
+          ))}
+          {series.map(({ f, points }) => {
+            const pts = points.map((v, i) => (v == null ? null : { x: x(i), y: y(v) })).filter(Boolean)
+            const dim = activeId && activeId !== f.id
+            const isActive = activeId === f.id
+            // When a factor is pinned, the others can't be hovered (they're hidden)
+            const hover = () => !pinned && onFocusSeries(f.id)
+            return (
+              <g key={f.id} clipPath="url(#wc-plot)" className={`wc-series ${dim ? 'is-dim' : ''} ${isActive ? 'is-focus' : ''}`}>
+                {pts.length > 1 && <path d={monotonePath(pts)} fill="none" stroke={f.color} />}
+                {/* wider invisible line so it's easy to hover and click */}
+                {pts.length > 1 && (
+                  <path className="wc-series-hit" d={monotonePath(pts)} onMouseEnter={hover} onClick={() => onTogglePin(f.id)} />
+                )}
+                {points.map((v, i) =>
+                  v == null ? null : (
+                    <circle
+                      key={i}
+                      cx={x(i)}
+                      cy={y(v)}
+                      r={isActive && i === hoverDay ? 5.5 : 3.5}
+                      fill={f.color}
+                      onMouseEnter={hover}
+                      onClick={() => onTogglePin(f.id)}
+                    />
+                  ),
+                )}
+              </g>
+            )
+          })}
+        </svg>
+
+        {tip && (
+          <div
+            className={`wc-tip ${hoverDay >= n / 2 ? 'is-left' : ''} ${tip.list ? 'is-list' : ''}`}
+            style={{ left: x(hoverDay), top: tip.list ? tip.top : Math.max(tip.top, 40) }}
+            role="status"
+          >
+            <div className="wc-tip-title">{tip.title}</div>
+            {tip.rows.map(({ f, value, change }) => (
+              <div key={f.id} className="wc-tip-row">
+                <i style={{ background: f.color }} />
+                <span>{f.label}</span>
+                <strong>{value}</strong>
+                {change && <em>{change}</em>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showWind && <WindStrip rows={rows} W={W} pad={pad} colW={colW} x={x} hoverDay={hoverDay} onHoverDay={setHoverDay} />}
+    </div>
+  )
+}
+
+// Offshore wind
+const isOffshore = (deg) => deg != null && deg <= 135
+
+// Daily wind direction as arrows pointing where the wind blew to, lined up with the chart's days
+function WindStrip({ rows, W, pad, colW, x, hoverDay, onHoverDay }) {
+  const H = 74
+  const cy = 30
+  return (
+    <div className="wc-strip">
+      <div className="wc-strip-label">
+        <i style={{ background: '#9c8f7a' }} /> Dominant wind direction
+      </div>
+      <svg width={W} height={H} role="img" aria-label="Daily dominant wind direction" onMouseLeave={() => onHoverDay(null)}>
+        {hoverDay != null && <rect className="wc-col-sel" x={pad.l + colW * hoverDay} y={0} width={colW} height={H} rx="6" />}
+        {rows.map((r, i) => {
+          const deg = r.wind_direction_10m_dominant
+          const off = isOffshore(deg)
+          const from = deg == null ? '' : COMPASS[Math.round(deg / 45) % 8]
+          return (
+            <g key={i}>
+              {deg == null ? (
+                <text className="wc-strip-val" x={x(i)} y={cy + 4} textAnchor="middle">—</text>
+              ) : (
+                <g className="wc-arrow" transform={`translate(${x(i)},${cy}) rotate(${deg + 180})`}>
+                  <circle r="15" />
+                  {/* drawn pointing north, then rotated to where the wind blows toward */}
+                  <path d="M0,-9 L5,-1 L1.6,-1 L1.6,9 L-1.6,9 L-1.6,-1 L-5,-1 Z" />
+                </g>
+              )}
+              <text className="wc-strip-val" x={x(i)} y={H - 6} textAnchor="middle">
+                {deg == null ? '' : colW >= 56 ? `from ${from}` : from}
+              </text>
+              <rect className="wc-hit" x={pad.l + colW * i} y={0} width={colW} height={H} onMouseEnter={() => onHoverDay(i)}>
+                <title>{deg == null ? 'No data' : `${Math.round(deg)}° · from ${from}${off ? ' · offshore (Santa Ana pattern)' : ''}`}</title>
+              </rect>
+            </g>
+          )
+        })}
+      </svg>
+    </div>
+  )
 }
 
 /* ------- REUSABLE APP UI COMPONENTS ------- */
