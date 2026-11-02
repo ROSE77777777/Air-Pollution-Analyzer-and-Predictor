@@ -1,0 +1,4 @@
+   *.json
+   *.csv
+   !sandiego_daily_wildfires.csv
+   cache/
