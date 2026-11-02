@@ -16,9 +16,13 @@ Also note that frp_sum_250km is basically the total fire intensity of the area (
 
 import numpy as np
 import pandas as pd
+import os 
+
+base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+processed_dir = os.path.join(base, "data", "processed")
 
 INPUT_FILE = "fire_archive_M-C61_835771.json"
-OUTPUT_FILE = "sandiego_daily_wildfires.csv"
+OUTPUT_FILE = os.path.join(processed_dir, "sandiego_daily_wildfires.csv"); 
 
 # make sure it fills this entire time frame
 START_DATE = "2016-01-01"
