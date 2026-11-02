@@ -1677,3 +1677,328 @@
     justify-content: flex-start;
   }
 }
+
+/* ---------- Methodology page ---------- */
+
+.methodology-page {
+  padding-top: 52px;
+}
+
+.method-section {
+  padding-bottom: 54px;
+  margin-bottom: 54px;
+  border-bottom: 1px solid var(--border);
+}
+
+.method-heading {
+  display: grid;
+  grid-template-columns: 54px 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+  margin-bottom: 30px;
+}
+
+.method-number {
+  color: var(--green-700);
+  font-size: 13px;
+  padding-top: 8px;
+}
+
+.method-heading h1,
+.method-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.method-heading p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.method-flow {
+  display: grid;
+  grid-template-columns: 1fr 24px 1fr 24px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.method-card {
+  min-height: 182px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.method-card.is-highlighted {
+  background: var(--green-100);
+}
+
+.method-card-top {
+  display: flex;
+  justify-content: space-between;
+  color: var(--green-700);
+  font-size: 16px;
+  text-transform: uppercase;
+}
+
+.method-card h3 {
+  margin: 18px 0 12px;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.method-card p,
+.method-explanations p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.method-arrow {
+  color: var(--green-700);
+  font-size: 22px;
+  text-align: center;
+}
+
+.method-caption {
+  display: flex;
+  gap: 14px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.method-caption span,
+.method-summary > span {
+  color: var(--green-700);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.method-notice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  background: var(--green-100);
+  color: var(--ink);
+}
+
+.method-notice p {
+  flex: 1;
+  margin: 0;
+}
+
+.method-notice strong {
+  color: var(--green-700);
+  font-size: 10px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.forecast-example {
+  margin-top: 30px;
+}
+
+.forecast-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.forecast-flow {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+.forecast-day {
+  min-width: 0;
+}
+
+.forecast-day-label,
+.forecast-day-foot {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  margin-bottom: 10px;
+}
+
+.forecast-day-card {
+  min-height: 120px;
+  padding: 14px 10px;
+  border: 1px solid var(--green-700);
+  border-radius: 3px;
+  background: var(--green-100);
+}
+
+.forecast-day.is-current .forecast-day-card {
+  background: var(--surface);
+  border-color: #9bb1a4;
+}
+
+.forecast-day-card h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.forecast-day-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.forecast-arrow {
+  color: var(--green-700);
+  text-align: center;
+}
+
+.forecast-day-foot {
+  margin-top: 10px;
+}
+
+.method-explanations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin-top: 42px;
+}
+
+.method-explanations article {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.method-explanations h3 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.method-summary {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  margin: 0 calc((100vw - 100%) / -2);
+  padding: 26px max(6.7vw, 24px);
+  background: var(--green-100);
+}
+
+.method-summary p {
+  margin: 0;
+  font-size: 19px;
+}
+
+@media (max-width: 800px) {
+  .method-heading {
+    grid-template-columns: 35px 1fr;
+    gap: 16px;
+  }
+
+  .method-heading p {
+    grid-column: 2;
+  }
+
+  .method-flow {
+    grid-template-columns: 1fr;
+  }
+
+  .method-arrow {
+    transform: rotate(90deg);
+  }
+
+  .forecast-flow {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 12px;
+  }
+
+  .forecast-day {
+    flex: 0 0 120px;
+  }
+
+  .method-explanations {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .method-summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* Align the footer content with the header and page container */
+.footer {
+  width: 100%;
+  box-sizing: border-box;
+  padding-left: max(24px, calc((100vw - 1200px) / 2));
+  padding-right: max(24px, calc((100vw - 1200px) / 2));
+}
+
+/* Keep methodology weekday names inside their cards */
+.forecast-flow {
+  grid-template-columns: 1.15fr 0.12fr 1.15fr 0.12fr 1.15fr 0.12fr
+    1.15fr 0.12fr 1.15fr 0.12fr 1.15fr 0.12fr 1.15fr 0.12fr 1.15fr;
+  min-width: 0;
+}
+
+.forecast-day {
+  min-width: 0;
+}
+
+.forecast-day-card {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 14px 6px;
+}
+
+.forecast-day-card h3 {
+  font-size: clamp(9px, 1.15vw, 15px);
+  line-height: 1.2;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+
+/* Give the footer and forecast diagram appropriate spacing on narrow screens */
+@media (max-width: 720px) {
+  .footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .forecast-flow {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .forecast-day {
+    flex: 0 0 120px;
+  }
+
+  .forecast-day-card h3 {
+    font-size: clamp(10px, 3vw, 15px);
+  }
+}
+
+.method-card-top span:last-child {
+  font-size: 20px; /* Increase this to make the icons bigger */
+  font-weight: 600;
+}

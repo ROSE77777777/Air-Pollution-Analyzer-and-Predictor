@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
+import React from 'react'
 
 /* ------------------------------------------------------------------ */
 /* Sample data — replace with real API calls once the backend exists  */
@@ -144,6 +145,7 @@ export default function App() {
           <nav className="tabs" aria-label="Sections">
             {[
               ['overview', 'Overview'],
+              ['daily', 'Daily'],
               ['methodology', 'Methodology'],
               ['sources', 'Data sources'],
             ].map(([id, label]) => (
@@ -163,7 +165,8 @@ export default function App() {
         </div>
       </header>
 
-        {tab === 'sources' ? ( <DataSourcesPage />) : (
+        {tab === 'methodology' ? ( <MethodologyPage /> ) : 
+        tab === 'sources' ? ( <DataSourcesPage />) : (
         <main className="container" id="overview">
         <section className="hero">
           <div>
@@ -347,7 +350,8 @@ export default function App() {
             risks.
           </Info>
         </section>
-
+      </main>
+        )}
         <footer className="footer" id="sources">
           <div>
             <div className="footer-title">aeris / Air quality prediction project</div>
@@ -366,8 +370,160 @@ export default function App() {
             <div className="footer-sub">Source framework for this demonstration · Model v1.2</div>
           </div>
         </footer>
-      </main>
-        )}
+    </div>
+  )
+}
+
+function MethodologyPage() {
+  const days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ]
+
+  return (
+    <main className="container methodology-page">
+      <section className="method-section">
+        <div className="method-heading">
+          <span className="method-number">01</span>
+          <h1>From data to display</h1>
+          <p>
+            The backend uses Express.js to create APIs that retrieve
+            machine-learning data and send it to the frontend for display.
+          </p>
+        </div>
+
+        <div className="method-flow">
+          <MethodCard
+            kicker="Model data"
+            title="Machine-learning data"
+            description="The data retrieved by the backend for presentation in the application."
+            icon="database"
+          />
+          <span className="method-arrow">→</span>
+          <MethodCard
+            kicker="Backend"
+            title="Express.js APIs"
+            description="Retrieve the machine-learning data and send it to the frontend."
+            icon="code"
+            highlighted
+          />
+          <span className="method-arrow">→</span>
+          <MethodCard
+            kicker="Presentation"
+            title="Frontend display"
+            description="Present the data received from the backend to the user."
+            icon="layout"
+          />
+        </div>
+
+        <p className="method-caption">
+          <span>FIG. 01</span>
+          Data delivery architecture. The APIs connect machine-learning data
+          to the frontend display.
+        </p>
+      </section>
+
+      <section className="method-section">
+        <div className="method-heading">
+          <span className="method-number">02</span>
+          <h2>One week, one day at a time</h2>
+          <p>
+            The model forecasts PM2.5 and ozone for the next seven days.
+            Each day’s predicted values are used to predict the following day.
+          </p>
+        </div>
+
+        <div className="method-notice">
+          <span>▦</span>
+          <p>
+            If today is Sunday, the forecast begins on Monday and extends
+            through the following Sunday.
+          </p>
+          <strong>7 predicted days</strong>
+        </div>
+
+        <div className="forecast-example">
+          <div className="forecast-labels">
+            <span>Sunday-to-Sunday example</span>
+            <span>□ Current-day inputs　 ■ Predicted values</span>
+          </div>
+
+          <div className="forecast-flow">
+            <ForecastDay day="Sunday" label="Today / t" current />
+            {days.map((day, index) => (
+              <React.Fragment key={day}>
+                <span className="forecast-arrow">→</span>
+                <ForecastDay day={day} label={`Day ${index + 1} / t+${index + 1}`} />
+              </React.Fragment>
+            ))}
+          </div>
+
+          <p className="method-caption">
+            <span>FIG. 02</span>
+            Recursive forecasting: outputs from one day become inputs for
+            the next. This diagram shows the sequence, not pollutant concentrations.
+          </p>
+        </div>
+
+        <div className="method-explanations">
+          <article>
+            <h3>Start with Monday</h3>
+            <p>
+              Use the current-day inputs to predict Monday’s PM2.5 and ozone.
+              Monday is the first predicted day; today remains the starting
+              point, not part of the seven-day forecast.
+            </p>
+          </article>
+          <article>
+            <h3>Feed each prediction forward</h3>
+            <p>
+              Use Monday’s predicted PM2.5 and ozone to predict Tuesday.
+              Continue day by day, using each day’s predicted values, until
+              the following Sunday.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <div className="method-summary">
+        <span>The method, in brief</span>
+        <p>Express.js delivers the data. Recursive prediction builds the week ahead.</p>
+      </div>
+    </main>
+  )
+}
+
+function MethodCard({ kicker, title, description, icon, highlighted = false }) {
+  return (
+    <article className={`method-card ${highlighted ? 'is-highlighted' : ''}`}>
+      <div className="method-card-top">
+        <span>{kicker}</span>
+        <span aria-hidden="true">
+          {icon === 'database' ? '▤' : icon === 'code' ? '{}' : '▣'}
+        </span>
+      </div>
+      <h3>{title}</h3>
+      <p>{description}</p>
+    </article>
+  )
+}
+
+function ForecastDay({ day, label, current = false }) {
+  return (
+    <div className={`forecast-day ${current ? 'is-current' : ''}`}>
+      <span className="forecast-day-label">{label}</span>
+      <div className="forecast-day-card">
+        <h3>{day}</h3>
+        <p>PM2.5<br />Ozone</p>
+      </div>
+      <span className="forecast-day-foot">
+        {current ? 'Current-day inputs' : 'Predicted values'}
+      </span>
     </div>
   )
 }
@@ -587,31 +743,6 @@ function DataSourcesPage() {
           </p>
         </article>
       </section>
-
-      <footer className="sources-footer">
-        <div>
-          <strong>aeris / Air quality prediction project</strong>
-          <p>
-            Illustrative data and forecast · Not live monitoring data
-            or health advice.
-          </p>
-        </div>
-
-        <div className="sources-footer-right">
-          <div>
-            <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">
-              Open-Meteo <ArrowIcon />
-            </a>
-            <a href="https://www.epa.gov/outdoor-air-quality-data/download-daily-data" target="_blank" rel="noreferrer">
-              EPA AQS Pre-Generated Data Files <ArrowIcon />
-            </a>
-            <a href="https://www.who.int/publications/i/item/9789240034228" target="_blank" rel="noreferrer">
-              WHO guidelines <ArrowIcon />
-            </a>
-          </div>
-          <p>Source framework for this demonstration · Model v1.2</p>
-        </div>
-      </footer>
     </main>
   )
 }
