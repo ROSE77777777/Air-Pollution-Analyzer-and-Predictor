@@ -177,9 +177,6 @@ export default function App() {
             <p>Explore local air quality, understand the trends, and look up to {FORECAST_DAYS} days ahead.</p>
           </div>
           <div className="hero-meta">
-            <div className="hero-meta-strong">
-              <span className="dot" /> Data through {fmtShort(LAST_OBSERVED)} {LAST_OBSERVED.getFullYear()}
-            </div>
             <div>Daily averages · Local time</div>
           </div>
         </section>
@@ -1442,9 +1439,6 @@ function DailyPage({ loc, locId, onLocChange, onBack, tempUnit}) {
           <p>Eleven weather factors. One local picture. Explore the conditions and their air quality context.</p>
         </div>
         <div className="hero-meta">
-          <div className="hero-meta-strong">
-            <span className="dot" /> Illustrative example data · Not live
-          </div>
           <div>Daily summary · America/Los_Angeles</div>
         </div>
       </section>
