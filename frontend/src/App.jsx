@@ -166,6 +166,7 @@ export default function App() {
       </header>
 
         {tab === 'methodology' ? ( <MethodologyPage /> ) : 
+        tab === 'daily' ? (<DailyPage loc={loc} locId={locId} onLocChange={setLocId} onBack={() => setTab('overview')} />) :
         tab === 'sources' ? ( <DataSourcesPage />) : (
         <main className="container" id="overview">
         <section className="hero">
@@ -1280,6 +1281,437 @@ function WindStrip({ rows, W, pad, colW, x, hoverDay, onHoverDay }) {
         })}
       </svg>
     </div>
+  )
+}
+
+/* ------- DAILY VIEW PAGE ------- */
+/* ------- DAILY VIEW PAGE ------- */
+
+// How far back / ahead the "Viewing day" control can go (in days from today).
+// Open-Meteo keeps about 92 past days; raise DAILY_DAYS_AHEAD if the backend serves forecast days too.
+const DAILY_DAYS_BACK = 92
+const DAILY_DAYS_AHEAD = 0
+
+const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const fmtDay = (d) => `${DAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+const COMPASS_WORDS = {
+  N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest',
+}
+const compassOf = (deg) => COMPASS[Math.round(deg / 45) % 8]
+
+// One entry per weather factor: page 1 = the reading, page 2 = how it may relate to air quality.
+// `api` matches the field names the backend already sends for the weather comparison chart.
+const DAILY_FACTORS = [
+  {
+    id: 'temp_max', api: 'temperature_2m_max', group: 'Temperature', label: 'Max temp', unit: '°C', icon: 'sun', visual: 'thermo',
+    about: () => 'The day’s highest air temperature.',
+    effect: 'o3', relTitle: 'Warmth & ozone',
+    rel: () => 'Warmer air can favor ozone chemistry when sunlight and precursor gases are present. A daily maximum alone does not indicate ozone levels.',
+  },
+  {
+    id: 'temp_min', api: 'temperature_2m_min', group: 'Temperature', label: 'Min temp', unit: '°C', icon: 'moon', visual: 'thermo',
+    about: () => 'The day’s lowest air temperature.',
+    effect: 'layers', relTitle: 'Cooling & mixing',
+    rel: () => 'Nighttime surface cooling can favor inversions that limit mixing and trap particles near the ground. Minimum temperature alone cannot confirm an inversion.',
+  },
+  {
+    id: 'rh_mean', api: 'relative_humidity_2m_mean', group: 'Relative humidity', label: 'Mean relative humidity', unit: '%', icon: 'drop', visual: 'bars',
+    about: () => 'Average moisture relative to saturation.',
+    effect: 'particle', relTitle: 'Moisture & particles',
+    rel: () => 'Humidity can increase particle water uptake and alter aerosol chemistry. The response depends on particle composition; humidity alone does not wash pollution out.',
+  },
+  {
+    id: 'rh_min', api: 'relative_humidity_2m_min', group: 'Relative humidity', label: 'Min relative humidity', unit: '%', icon: 'drop', visual: 'bars',
+    about: () => 'The day’s lowest relative humidity.',
+    effect: 'particle', relTitle: 'Dry air & aerosols',
+    rel: () => 'Lower humidity can reduce water uptake by some particles and change aerosol chemistry. It does not by itself indicate lower particle mass or cleaner air.',
+  },
+  {
+    id: 'wind_mean', api: 'wind_speed_10m_mean', group: 'Wind', label: 'Mean wind speed', unit: 'm/s', icon: 'wind', visual: 'dots',
+    about: () => 'Average speed of the moving air.',
+    effect: 'dots', relTitle: 'Dispersion & transport',
+    rel: () => 'Sustained wind can dilute local pollution, but can also carry pollutants from elsewhere. Its effect depends on direction, sources and atmospheric mixing.',
+  },
+  {
+    id: 'wind_max', api: 'wind_speed_10m_max', group: 'Wind', label: 'Max wind speed', unit: 'm/s', icon: 'wind', visual: 'dots',
+    about: () => 'The highest sustained wind speed.',
+    effect: 'dots', relTitle: 'Stronger air movement',
+    rel: () => 'Peak sustained winds can enhance mixing and transport. They may disperse local emissions or bring pollution in; a daily peak does not describe all-day exposure.',
+  },
+  {
+    id: 'gusts_max', api: 'wind_gusts_10m_max', group: 'Wind', label: 'Max wind gusts', unit: 'm/s', icon: 'wind', visual: 'dots',
+    about: () => 'The strongest brief burst of wind.',
+    effect: 'dots', relTitle: 'Gusts & dust',
+    rel: () => 'Brief gusts can resuspend dust from dry, exposed surfaces, increasing coarse particles locally. The effect depends on soil moisture, land cover and nearby sources.',
+  },
+  {
+    id: 'wind_dir', api: 'wind_direction_10m_dominant', group: 'Wind', label: 'Dominant wind direction', unit: '', icon: 'compass', visual: 'compass',
+    about: (v) => (v == null ? 'No wind direction recorded for this day.' : `Wind most often arriving from the ${COMPASS_WORDS[compassOf(v)]}.`),
+    effect: 'dots', relTitle: 'Where air comes from',
+    rel: (v) => {
+      if (v == null) return 'Wind direction suggests where air, and anything it carries, has come from. No direction is universally clean or dirty; local sources and air-mass history matter.'
+      const word = COMPASS_WORDS[compassOf(v)]
+      const article = word.startsWith('e') ? 'An' : 'A' // "An easterly", "A northwesterly"
+      return `${article} ${word}erly wind suggests transport from sources to the ${word}. No direction is universally clean or dirty; local sources and air-mass history matter.`
+    },
+  },
+  {
+    id: 'precip', api: 'precipitation_sum', group: 'Precipitation', label: 'Precipitation sum', unit: 'mm', icon: 'rain', visual: 'rainbar',
+    about: () => 'Total precipitation accumulated over the day.',
+    effect: 'dots', relTitle: 'Rain & particle removal',
+    rel: (v) =>
+      v > 0
+        ? `Rain can remove some particles through wet deposition. ${v.toFixed(1)} mm fell on this day; how much it cleaned the air depends on its timing and intensity.`
+        : 'Rain can remove some particles through wet deposition. No rain is shown for this day; that alone does not establish whether pollution will accumulate.',
+  },
+  {
+    id: 'pressure', api: 'surface_pressure_mean', group: 'Surface pressure', label: 'Mean surface pressure', unit: 'hPa', icon: 'gauge', visual: 'hl',
+    about: () => 'Average atmospheric pressure at the surface.',
+    effect: 'layers', relTitle: 'A weather-pattern clue',
+    rel: () => 'Pressure is an indirect indicator of weather patterns. Persistent high-pressure systems can favor stagnation, but pressure alone does not reveal mixing or pollution levels.',
+  },
+  {
+    id: 'radiation', api: 'shortwave_radiation_sum', group: 'Solar radiation', label: 'Shortwave radiation sum', unit: 'MJ/m²', icon: 'sun', visual: 'rays',
+    about: () => 'Total incoming shortwave energy per unit area.',
+    effect: 'o3', relTitle: 'Sunlight & ozone',
+    rel: () => 'Sunlight supports photochemical ozone formation when precursor gases are available. Daily shortwave energy is context, not a direct measure or prediction of ozone.',
+  },
+]
+
+// "22.4", "64", "1018", or "NW"
+function dailyValue(f, v) {
+  if (v == null) return '—'
+  if (f.id === 'wind_dir') return compassOf(v)
+  if (f.unit === '%' || f.unit === 'hPa') return String(Math.round(v))
+  return v.toFixed(1)
+}
+
+function DailyPage({ loc, locId, onLocChange, onBack }) {
+  const today = useMemo(() => {
+    const d = new Date()
+    d.setHours(0, 0, 0, 0)
+    return d
+  }, [])
+  const minDay = addDays(today, -DAILY_DAYS_BACK)
+  const maxDay = addDays(today, DAILY_DAYS_AHEAD)
+  const [day, setDay] = useState(today)
+  const [row, setRow] = useState(null)
+  const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
+  const [pages, setPages] = useState({}) // which side each card shows: 1 = reading, 2 = relationship
+  const [allPage, setAllPage] = useState(1)
+
+  useEffect(() => {
+    let alive = true
+    setStatus('loading')
+    getWeatherWeek(loc, day, 1)
+      .then((rows) => {
+        if (!alive) return
+        // the backend returns a list of days; pick the one we asked for
+        setRow(rows.find((r) => r.date === toISO(day)) ?? rows.at(-1) ?? null)
+        setStatus('ready')
+      })
+      .catch(() => alive && setStatus('error'))
+    return () => {
+      alive = false
+    }
+  }, [loc, day])
+
+  const pageOf = (id) => pages[id] ?? allPage
+  const flipCard = (id, p) => setPages((s) => ({ ...s, [id]: p }))
+  const flipAll = () => {
+    const next = allPage === 1 ? 2 : 1
+    setAllPage(next)
+    setPages({}) // every card follows the global side again
+  }
+  const moveDay = (n) => {
+    const next = addDays(day, n)
+    if (next >= minDay && next <= maxDay) setDay(next)
+  }
+
+  return (
+    <main className="container daily-page" id="daily">
+      <section className="hero dv-hero">
+        <div>
+          <div className="dv-crumbs">
+            <a href="#overview" onClick={onBack}>Overview</a>
+            <span>/</span>
+            <strong>Daily weather</strong>
+          </div>
+          <h1>A day in the atmosphere.</h1>
+          <p>Eleven weather factors. One local picture. Explore the conditions and their air quality context.</p>
+        </div>
+        <div className="hero-meta">
+          <div className="hero-meta-strong">
+            <span className="dot" /> Illustrative example data · Not live
+          </div>
+          <div>Daily summary · America/Los_Angeles</div>
+        </div>
+      </section>
+
+      <section className="card controls dv-controls" aria-label="Daily view settings">
+        <Field label="Monitoring location" icon={<PinIcon />}>
+          <select value={locId} onChange={(e) => onLocChange(e.target.value)}>
+            {LOCATIONS.map((l) => (
+              <option key={l.id} value={l.id}>{l.name}</option>
+            ))}
+          </select>
+        </Field>
+        <div className="field">
+          <span className="field-label">Viewing day</span>
+          <div className="dv-day">
+            <button className="dv-step" onClick={() => moveDay(-1)} disabled={day <= minDay} aria-label="Previous day">
+              <ChevronIcon className="dv-chev-left" />
+            </button>
+            <label className="dv-date">
+              <CalendarIcon />
+              <span>{fmtDay(day)}</span>
+              <input
+                type="date"
+                aria-label="Viewing day"
+                value={toISO(day)}
+                min={toISO(minDay)}
+                max={toISO(maxDay)}
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                onChange={(e) => {
+                  if (!e.target.value) return
+                  const picked = parseISO(e.target.value)
+                  if (picked >= minDay && picked <= maxDay) setDay(picked)
+                }}
+              />
+            </label>
+            <button className="dv-step" onClick={() => moveDay(1)} disabled={day >= maxDay} aria-label="Next day">
+              <ChevronIcon className="dv-chev-right" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="dv-section" aria-labelledby="dv-title">
+        <div className="dv-head">
+          <div>
+            <h2 id="dv-title">Daily view</h2>
+            <p className="sub">
+              {allPage === 1
+                ? `${fmtLong(day)} · Daily readings for all ${DAILY_FACTORS.length} weather factors.`
+                : 'How each weather factor may relate to air quality — not a forecast from weather alone.'}
+            </p>
+          </div>
+          <button className="dv-mode" onClick={flipAll} aria-label="Switch every card between readings and air quality relationships">
+            <span className="dot" />
+            {allPage === 1 ? '01 / Daily readings' : '02 / Air quality relationships'}
+          </button>
+        </div>
+
+        {status === 'error' ? (
+          <div className="wc-empty">Weather data for this day couldn’t be loaded.</div>
+        ) : (
+          <div className="dv-grid">
+            {DAILY_FACTORS.map((f) => (
+              <DailyCard
+                key={f.id}
+                f={f}
+                value={status === 'ready' ? row?.[f.api] ?? null : undefined}
+                page={pageOf(f.id)}
+                onPage={(p) => flipCard(f.id, p)}
+              />
+            ))}
+            <article className="dv-card dv-context">
+              <div className="dv-context-kicker">
+                <LeafIcon /> Weather is context
+              </div>
+              <h3>Conditions, not conclusions.</h3>
+              <p>
+                Weather helps explain how pollution forms, moves and clears. Emissions, local geography and pollutant
+                observations complete the picture.
+              </p>
+              <div className="dv-context-foot">
+                <span className="dv-dots" aria-hidden="true"><i /><i className="is-on" /></span>
+                Each factor has a reading and a relationship.
+              </div>
+            </article>
+          </div>
+        )}
+      </section>
+    </main>
+  )
+}
+
+function DailyCard({ f, value, page, onPage }) {
+  const loading = value === undefined
+  const shown = loading ? '…' : dailyValue(f, value)
+  return (
+    <article className={`dv-card ${loading ? 'is-loading' : ''}`} aria-live="polite">
+      <div className="dv-card-top">
+        <div>
+          <div className="kicker">{f.group}</div>
+          <h3>{f.label}</h3>
+        </div>
+        {page === 2 && <span className="dv-corner">{shown}{f.unit && value != null ? ` ${f.unit}` : ''}</span>}
+      </div>
+
+      {page === 1 ? (
+        <>
+          <div className="dv-reading">
+            <div className="dv-value">
+              {shown}
+              {f.unit && value != null && <span>{f.unit}</span>}
+            </div>
+            <div className="dv-visual" aria-hidden="true">
+              <DailyIcon name={f.icon} />
+              <DailyVisual kind={f.visual} f={f} value={value} />
+            </div>
+          </div>
+          <p className="dv-text">{loading ? 'Loading…' : f.about(value)}</p>
+        </>
+      ) : (
+        <>
+          <div className="dv-rel">
+            <div className="dv-visual dv-visual-rel" aria-hidden="true">
+              <DailyIcon name={f.icon} />
+              <span className="dv-arrow">→</span>
+              <EffectIcon name={f.effect} />
+            </div>
+            <strong>{f.relTitle}</strong>
+          </div>
+          <p className="dv-text">{loading ? 'Loading…' : f.rel(value)}</p>
+        </>
+      )}
+
+      <div className="dv-card-foot">
+        <span>{page === 1 ? '01 / Daily reading' : '02 / Air quality relationship'}</span>
+        <div className="dv-nav">
+          <span className="dv-dots" aria-hidden="true">
+            <i className={page === 1 ? 'is-on' : ''} />
+            <i className={page === 2 ? 'is-on' : ''} />
+          </span>
+          <button onClick={() => onPage(1)} disabled={page === 1} aria-label={`${f.label}: show reading`}>
+            <ChevronIcon className="dv-chev-left" />
+          </button>
+          <button onClick={() => onPage(2)} disabled={page === 2} aria-label={`${f.label}: show air quality relationship`}>
+            <ChevronIcon className="dv-chev-right" />
+          </button>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+// Small data-driven picture next to each reading
+function DailyVisual({ kind, f, value }) {
+  const v = value ?? null
+  if (kind === 'thermo') {
+    const level = v == null ? 0 : Math.min(1, Math.max(0, (v + 5) / 45)) // −5 °C … 40 °C
+    return (
+      <svg className="dv-mini" width="16" height="40" viewBox="0 0 16 40">
+        <rect x="6" y="2" width="4" height="28" rx="2" className="dv-mini-track" />
+        <rect x="6" y={2 + 28 * (1 - level)} width="4" height={28 * level} rx="2" className="dv-mini-fill" />
+        <circle cx="8" cy="33" r="4" className="dv-mini-fill" />
+      </svg>
+    )
+  }
+  if (kind === 'bars') {
+    const on = v == null ? 0 : Math.round(v / 20) // 0–5 segments
+    return (
+      <svg className="dv-mini" width="14" height="40" viewBox="0 0 14 40">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <rect key={i} x="1" y={32 - i * 7.5} width="12" height="4.5" rx="2" className={i < on ? 'dv-mini-fill' : 'dv-mini-track'} />
+        ))}
+      </svg>
+    )
+  }
+  if (kind === 'dots') {
+    return (
+      <svg className="dv-mini" width="22" height="40" viewBox="0 0 22 40">
+        <circle cx="5" cy="10" r="1.8" className="dv-mini-fill" />
+        <circle cx="14" cy="18" r="1.8" className="dv-mini-fill" />
+        <circle cx="19" cy="28" r="1.8" className="dv-mini-fill" />
+      </svg>
+    )
+  }
+  if (kind === 'compass') {
+    return <span className="dv-mini-text">{v == null ? '—' : compassOf(v)}</span>
+  }
+  if (kind === 'rainbar') {
+    const w = v == null || v <= 0 ? 0 : Math.min(18, 4 + v * 2)
+    return (
+      <svg className="dv-mini" width="22" height="40" viewBox="0 0 22 40">
+        <rect x="2" y="30" width="18" height="2" rx="1" className="dv-mini-track" />
+        {w > 0 && <rect x="2" y="30" width={w} height="2" rx="1" className="dv-mini-fill" />}
+      </svg>
+    )
+  }
+  if (kind === 'hl') {
+    return <span className="dv-mini-text">{v == null ? '—' : v >= 1013 ? 'H' : 'L'}</span>
+  }
+  if (kind === 'rays') {
+    return (
+      <svg className="dv-mini" width="22" height="40" viewBox="0 0 22 40" fill="none" strokeWidth="1.6" strokeLinecap="round">
+        <path className="dv-mini-line" d="M7 8v22M4 26l3 4 3-4M15 8v22M12 26l3 4 3-4" />
+      </svg>
+    )
+  }
+  return null
+}
+
+function DailyIcon({ name }) {
+  if (name === 'sun')
+    return (
+      <Svg size={24}>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </Svg>
+    )
+  if (name === 'moon') return <Svg size={24}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></Svg>
+  if (name === 'drop') return <Svg size={24}><path d="M12 3s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z" /></Svg>
+  if (name === 'wind') return <WindIcon />
+  if (name === 'compass')
+    return (
+      <Svg size={24}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m15.5 8.5-2 5-5 2 2-5z" />
+      </Svg>
+    )
+  if (name === 'rain')
+    return (
+      <Svg size={24}>
+        <path d="M7 15a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 8 3.5 3.5 0 0 1 17 15" />
+        <path d="M9 17v3M13 17v3M16 16v2" />
+      </Svg>
+    )
+  if (name === 'gauge')
+    return (
+      <Svg size={24}>
+        <path d="M4 16a8 8 0 1 1 16 0" />
+        <path d="m12 16 3.5-4.5" />
+      </Svg>
+    )
+  return null
+}
+
+// What the factor may affect: ozone, trapped layers, particles, or moving particles
+function EffectIcon({ name }) {
+  if (name === 'o3') return <span className="dv-o3">O<sub>3</sub></span>
+  if (name === 'layers')
+    return (
+      <svg className="dv-effect" width="34" height="28" viewBox="0 0 34 28" fill="none" strokeWidth="1.4" strokeLinecap="round">
+        <path className="dv-mini-line" d="M2 5h30M2 11h30M2 17h30" />
+        <circle cx="13" cy="23" r="1.6" className="dv-mini-fill" />
+        <circle cx="20" cy="23" r="1.6" className="dv-mini-fill" />
+      </svg>
+    )
+  if (name === 'particle')
+    return (
+      <svg className="dv-effect" width="28" height="28" viewBox="0 0 28 28" fill="none" strokeWidth="1.4">
+        <circle cx="14" cy="14" r="11" className="dv-mini-line" strokeDasharray="2.5 2.5" />
+        <circle cx="14" cy="14" r="5" className="dv-mini-fill" />
+      </svg>
+    )
+  return (
+    <svg className="dv-effect" width="30" height="28" viewBox="0 0 30 28">
+      {[[6, 6], [16, 4], [22, 12], [8, 16], [16, 20], [6, 24]].map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r="1.8" className="dv-mini-fill" />
+      ))}
+    </svg>
   )
 }
 
