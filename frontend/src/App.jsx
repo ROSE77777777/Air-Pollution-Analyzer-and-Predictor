@@ -798,32 +798,10 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
  * Units: °C, %, m/s, degrees, mm, hPa, MJ/m². Use null for missing values.
  */
 async function getWeatherWeek(loc, endDate, days = 7) {
-  // SAMPLE DATA (remove once the backend is connected)
-  const r = seed(loc.id + toISO(endDate) + 'weather')
-  const base = {
-    temperature_2m_max: 22, temperature_2m_min: 15, relative_humidity_2m_mean: 70, relative_humidity_2m_min: 48,
-    wind_speed_10m_mean: 3.2, wind_speed_10m_max: 5.5, wind_gusts_10m_max: 9, wind_direction_10m_dominant: 260,
-    precipitation_sum: 0, surface_pressure_mean: 1012, shortwave_radiation_sum: 14,
-  }
-  return Array.from({ length: days }, (_, i) => {
-    const date = toISO(addDays(endDate, i - days + 1))
-    const wobble = (scale) => (r() - 0.5) * scale
-    const rain = r() > 0.8 ? round1(r() * 4) : 0
-    return {
-      date,
-      temperature_2m_max: round1(base.temperature_2m_max + Math.sin(i / 1.4) * 1.6 + wobble(1.5)),
-      temperature_2m_min: round1(base.temperature_2m_min + Math.sin(i / 1.6) * 1 + wobble(1)),
-      relative_humidity_2m_mean: Math.round(base.relative_humidity_2m_mean + wobble(14)),
-      relative_humidity_2m_min: Math.round(base.relative_humidity_2m_min + wobble(18)),
-      wind_speed_10m_mean: round1(base.wind_speed_10m_mean + wobble(1.4)),
-      wind_speed_10m_max: round1(base.wind_speed_10m_max + wobble(2.4)),
-      wind_gusts_10m_max: round1(base.wind_gusts_10m_max + wobble(4)),
-      wind_direction_10m_dominant: i === 5 ? 62 : Math.round((base.wind_direction_10m_dominant + wobble(60) + 360) % 360),
-      precipitation_sum: i === 2 ? 3.2 : i === 3 ? 0.6 : rain,
-      surface_pressure_mean: round1(base.surface_pressure_mean + wobble(6)),
-      shortwave_radiation_sum: round1(base.shortwave_radiation_sum + wobble(5)),
-    }
-  })
+  const params = new URLSearchParams({ location: loc.id, end: toISO(endDate), days })
+  const res = await fetch(`/api/weather?${params}`)
+  if (!res.ok) throw new Error(`Weather request failed (${res.status})`)
+  return res.json()
 }
 
 const cToF = (c) => (c * 9) / 5 + 32
