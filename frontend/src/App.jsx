@@ -104,6 +104,7 @@ export default function App() {
   const [tab, setTab] = useState('overview')
   const [running, setRunning] = useState(false)
   const [prediction, setPrediction] = useState(null) 
+  const [tempUnit, setTempUnit] = useState('F')
   const timer = useRef()
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -166,7 +167,8 @@ export default function App() {
       </header>
 
         {tab === 'methodology' ? ( <MethodologyPage /> ) : 
-        tab === 'daily' ? (<DailyPage loc={loc} locId={locId} onLocChange={setLocId} onBack={() => setTab('overview')} />) :
+        tab === 'daily' ? (<DailyPage loc={loc} locId={locId} onLocChange={setLocId} onBack={() => setTab('overview')} 
+        tempUnit={tempUnit} />) :
         tab === 'sources' ? ( <DataSourcesPage />) : (
         <main className="container" id="overview">
         <section className="hero">
@@ -335,7 +337,7 @@ export default function App() {
           </aside>
         </section>
 
-        <WeatherComparison loc={loc} endDate={LAST_OBSERVED} />
+        <WeatherComparison loc={loc} endDate={LAST_OBSERVED} tempUnit={tempUnit} onTempUnit={setTempUnit} />
 
         <section className="info" id="methodology">
           <Info icon={<LeafIcon />} kicker="Understanding the pollutant" title="Small particles. Meaningful context.">
@@ -856,12 +858,11 @@ function displayValue(f, v, tempUnit) {
 }
 const unitLabel = (f, tempUnit) => (f.temp ? `°${tempUnit}` : f.unit)
 
-function WeatherComparison({ loc, endDate }) {
+function WeatherComparison({ loc, endDate, tempUnit, onTempUnit }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState(false)
   const [selected, setSelected] = useState(DEFAULT_COMPARE)
   const [listOpen, setListOpen] = useState(true)
-  const [tempUnit, setTempUnit] = useState('F')
   const [focus, setFocus] = useState(null) // factor being previewed (hovered)
   const [pinned, setPinned] = useState(null) // factor clicked to stay zoomed
   const togglePin = (id) => setPinned((p) => (p === id ? null : id))
@@ -990,7 +991,7 @@ function WeatherComparison({ loc, endDate }) {
             </div>
             <div className="segmented wc-units" role="group" aria-label="Temperature unit">
               {['C', 'F'].map((u) => (
-                <button key={u} className={tempUnit === u ? 'is-active' : ''} aria-pressed={tempUnit === u} onClick={() => setTempUnit(u)}>
+                <button key={u} className={tempUnit === u ? 'is-active' : ''} aria-pressed={tempUnit === u} onClick={() => onTempUnit(u)}>
                   °{u}
                 </button>
               ))}
@@ -1386,7 +1387,7 @@ function dailyValue(f, v) {
   return v.toFixed(1)
 }
 
-function DailyPage({ loc, locId, onLocChange, onBack }) {
+function DailyPage({ loc, locId, onLocChange, onBack, tempUnit}) {
   const today = useMemo(() => {
     const d = new Date()
     d.setHours(0, 0, 0, 0)
@@ -1496,10 +1497,12 @@ function DailyPage({ loc, locId, onLocChange, onBack }) {
                 : 'How each weather factor may relate to air quality — not a forecast from weather alone.'}
             </p>
           </div>
-          <button className="dv-mode" onClick={flipAll} aria-label="Switch every card between readings and air quality relationships">
-            <span className="dot" />
-            {allPage === 1 ? '01 / Daily readings' : '02 / Air quality relationships'}
-          </button>
+          <div className="dv-head-actions">
+            <button className="dv-mode" onClick={flipAll} aria-label="Switch every card between readings and air quality relationships">
+              <span className="dot" />
+              {allPage === 1 ? '01 / Daily readings' : '02 / Air quality relationships'}
+            </button>
+          </div>
         </div>
 
         {status === 'error' ? (
@@ -1513,6 +1516,7 @@ function DailyPage({ loc, locId, onLocChange, onBack }) {
                 value={status === 'ready' ? row?.[f.api] ?? null : undefined}
                 page={pageOf(f.id)}
                 onPage={(p) => flipCard(f.id, p)}
+                tempUnit={tempUnit}
               />
             ))}
             <article className="dv-card dv-context">
@@ -1536,9 +1540,12 @@ function DailyPage({ loc, locId, onLocChange, onBack }) {
   )
 }
 
-function DailyCard({ f, value, page, onPage }) {
+function DailyCard({ f, value, page, onPage, tempUnit }) {
   const loading = value === undefined
-  const shown = loading ? '…' : dailyValue(f, value)
+  const isTemp = f.unit === `°C`
+  const unit = isTemp ? `°${tempUnit}` : f.unit
+  const shownValue = isTemp && tempUnit === 'F' && value != null ? cToF(value) : value
+  const shown = loading ? '...' : dailyValue(f, shownValue)
   return (
     <article className={`dv-card ${loading ? 'is-loading' : ''}`} aria-live="polite">
       <div className="dv-card-top">
@@ -1546,7 +1553,7 @@ function DailyCard({ f, value, page, onPage }) {
           <div className="kicker">{f.group}</div>
           <h3>{f.label}</h3>
         </div>
-        {page === 2 && <span className="dv-corner">{shown}{f.unit && value != null ? ` ${f.unit}` : ''}</span>}
+        {page === 2 && <span className="dv-corner">{shown}{unit && value != null ? ` ${unit}` : ''}</span>}
       </div>
 
       {page === 1 ? (
@@ -1554,7 +1561,7 @@ function DailyCard({ f, value, page, onPage }) {
           <div className="dv-reading">
             <div className="dv-value">
               {shown}
-              {f.unit && value != null && <span>{f.unit}</span>}
+              {unit && value != null && <span>{unit}</span>}
             </div>
             <div className="dv-visual" aria-hidden="true">
               <DailyIcon name={f.icon} />
