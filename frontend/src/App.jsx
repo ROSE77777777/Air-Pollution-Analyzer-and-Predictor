@@ -95,18 +95,32 @@ function makeForecast(locId, pol) {
 
 /* ------- APP FUNCTIONALITY ------- */
 
+// The tab lives in the URL hash (#daily, #methodology, ...) so a refresh keeps you on the same page
+const TABS = ['overview', 'daily', 'methodology', 'sources']
+const tabFromHash = () => {
+  const h = window.location.hash.replace('#', '')
+  return TABS.includes(h) ? h : 'overview'
+}
+
 export default function App() {
   const [locId, setLocId] = useState(LOCATIONS[0].id)
   const loc = LOCATIONS.find((l) => l.id === locId)
   const [polId, setPolId] = useState('pm25')
   const [dateIdx, setDateIdx] = useState(0)
   const [range, setRange] = useState(7)
-  const [tab, setTab] = useState('overview')
+  const [tab, setTab] = useState(tabFromHash)
   const [running, setRunning] = useState(false)
   const [prediction, setPrediction] = useState(null) 
   const [tempUnit, setTempUnit] = useState('F')
   const timer = useRef()
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  // Follow the hash when it changes (tab links, browser back/forward)
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   const pol = POLLUTANTS.find((p) => p.id === polId)
   const key = `${locId}|${polId}`
@@ -920,7 +934,7 @@ function WeatherComparison({ loc, endDate, tempUnit, onTempUnit }) {
             factors shown on the weekly graph and review their relevance to air quality.
           </p>
         </div>
-        <span className="wc-badge"><span className="dot" /> Illustrative example data</span>
+        <span className="wc-badge"><span className="dot" /> Weather data from Open-Meteo</span>
       </div>
 
       <div className="wc-grid">
@@ -1283,11 +1297,10 @@ function WindStrip({ rows, W, pad, colW, x, hoverDay, onHoverDay }) {
 }
 
 /* ------- DAILY VIEW PAGE ------- */
-/* ------- DAILY VIEW PAGE ------- */
 
 // How far back / ahead the "Viewing day" control can go (in days from today).
 // Open-Meteo keeps about 92 past days; raise DAILY_DAYS_AHEAD if the backend serves forecast days too.
-const DAILY_DAYS_BACK = 92
+const DAILY_DAYS_BACK = 90
 const DAILY_DAYS_AHEAD = 0
 
 const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -1358,9 +1371,11 @@ const DAILY_FACTORS = [
     about: () => 'Total precipitation accumulated over the day.',
     effect: 'dots', relTitle: 'Rain & particle removal',
     rel: (v) =>
-      v > 0
-        ? `Rain can remove some particles through wet deposition. ${v.toFixed(1)} mm fell on this day; how much it cleaned the air depends on its timing and intensity.`
-        : 'Rain can remove some particles through wet deposition. No rain is shown for this day; that alone does not establish whether pollution will accumulate.',
+      v == null
+        ? 'Rain can remove some particles through wet deposition. No precipitation data is available for this day.'
+        : v > 0
+          ? `Rain can remove some particles through wet deposition. ${v.toFixed(1)} mm fell on this day; how much it cleaned the air depends on its timing and intensity.`
+          : 'Rain can remove some particles through wet deposition. No rain is shown for this day; that alone does not establish whether pollution will accumulate.',
   },
   {
     id: 'pressure', api: 'surface_pressure_mean', group: 'Surface pressure', label: 'Mean surface pressure', unit: 'hPa', icon: 'gauge', visual: 'hl',
