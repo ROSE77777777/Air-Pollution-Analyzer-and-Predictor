@@ -10,14 +10,15 @@ import joblib
 
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.metrics import mean_squared_error, r2_score,mean_absolute_error
 from sklearn.preprocessing import LabelEncoder
 
 
 
-base = os.path.dirname(os.path.abspath(__file__))
+base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 processed_dir = os.path.join(base, "data", "processed")
-
+model_dir = os.path.join(base, "model")
+os.makedirs(model_dir, exist_ok=True)
 
 def preprocessing(df): 
     #Make columns with empty string and text be nan 
@@ -50,18 +51,18 @@ def preprocessing(df):
     return X_train, y_train, X_test, y_test 
 
 def random_forest_model(X_train,y_train,X_test,y_test): 
-    regressor = RandomForestRegressor(n_estimators=2000,random_state=42,oob_score=True)
+    regressor = RandomForestRegressor(n_estimators=500,random_state=42,oob_score=True)
     regressor.fit(X_train, y_train)
 
-    print("Out-of-Bag Score:", regressor.oob_score_)
 
     y_pred = regressor.predict(X_test)
-
-    mse = mean_squared_error(y_test, y_pred)
-    print("Mean Squared Error:", mse)
-
+    rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+    mae = mean_absolute_error(y_test, y_pred)
     r2 = r2_score(y_test, y_pred)
-    print("R-squared:", r2, "\n")
+
+    print(f"RSME: {rmse:.3f}")
+    print(f"MAE: {mae:.3f}")
+    print(f"RÂ²: {r2:.3f}")
     return regressor 
 
 def create_and_save_model(): 
@@ -73,13 +74,13 @@ def create_and_save_model():
             print("PM25")
             pm25_random_forest = random_forest_model(X_train, y_train, X_test, y_test)
             #Saves the model and if want it saved to a specific area then change it 
-            joblib.dump(pm25_random_forest,'pm25_rf.pkl')
+            joblib.dump(pm25_random_forest, os.path.join(model_dir, "pm25_rf.pkl"))
 
         else: 
             print("Ozone")
             ozone_random_forest = random_forest_model(X_train, y_train, X_test, y_test)
             #Saves the model and if want it saved to a specific area then change it 
-            joblib.dump(ozone_random_forest,'ozone_rf.pkl')
+            joblib.dump(ozone_random_forest, os.path.join(model_dir, "ozone_rf.pkl"))
 
 
 def main(): 
