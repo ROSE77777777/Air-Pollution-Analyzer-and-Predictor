@@ -158,6 +158,7 @@ def main():
     #create the live-values directory if it does not exist
     os.makedirs(live_value_dir, exist_ok=True)
 
+    """ 
     download_file_name = "san_diego_air_pollutants" + (datetime.now(pacific) - timedelta(days=1)).date().strftime("_%Y%m%d.csv")
     download_file = os.path.join(live_value_dir, download_file_name)
 
@@ -166,6 +167,7 @@ def main():
 
     #download complete
     print("Download File: %s" % download_file)
+    """
 
     #transform the hourly rows into one row per site for each pollutant
     yesterday = (datetime.now(pacific) - timedelta(days=1)).date()
@@ -199,7 +201,7 @@ def main():
 
         live_file = os.path.join(
             live_value_dir,
-            f"san_diego_{pollutant}_live_" + predict_date.strftime("%Y%m%d.csv")
+            f"sandiego_{pollutant}_live_" + predict_date.strftime("%Y%m%d.csv")
         )
 
         live_df.to_csv(live_file, index=False)
