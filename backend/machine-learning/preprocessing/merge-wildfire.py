@@ -7,20 +7,19 @@ import os
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 processed_dir = os.path.join(base, "data", "processed")
 
-#Get fire-csv, rename column site -> site name, and shift it by one date since will be using yesterday's fire date 
-fires = pd.read_csv(os.path.join(processed_dir,"sandiego_daily_wildfires.csv"), parse_dates=["date"]);
-fires = fires.rename(columns={'site' : 'site_name'}); 
-#Rename columns to showcase it's the day before 
+#Get fire-csv, rename column site -> site name
+fires = pd.read_csv(os.path.join(processed_dir,"sandiego_daily_wildfires.csv"), parse_dates=["date"])
+fires = fires.rename(columns={'site' : 'site_name'})
 
 for pollutant in ("pm25","ozone"):
-    input_file = os.path.join(processed_dir, f"sandiego_site_daily_{pollutant}_weather.csv"); 
-    output_file = os.path.join(processed_dir, f"sandiego_site_daily_{pollutant}_weather_fire.csv"); 
+    input_file = os.path.join(processed_dir, f"sandiego_site_daily_{pollutant}_weather.csv")
+    output_file = os.path.join(processed_dir, f"sandiego_site_daily_{pollutant}_weather_fire.csv") 
 
     df = pd.read_csv(input_file, dtype={"site_id": str}, parse_dates=["date"])
 
-    merged_df = df.merge(fires, on=["site_name","date"], how="left"); 
+    merged_df = df.merge(fires, on=["site_name","date"], how="left")
 
-    merged_df.to_csv(output_file, index=False);
+    merged_df.to_csv(output_file, index=False)
 
     print(f"\n===== {pollutant.upper()} =====")
     print(f"wrote {output_file} ({len(merged_df)} rows)")
