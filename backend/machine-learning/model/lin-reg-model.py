@@ -17,10 +17,17 @@ from sklearn.preprocessing import StandardScaler                                
 from sklearn.impute import SimpleImputer                                            # csv has some blank cells --> fill those in
 from sklearn.pipeline import make_pipeline                                          # helps chain all the steps into a single model
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score       # RSME, MAE, R-squared
+import joblib
+import os                                                                           # to save our training/testing
+
+base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+processed_dir = os.path.join(base, "data", "processed")
+model_dir = os.path.join(base, "model")
+os.makedirs(model_dir, exist_ok=True)
 
 DATASETS = [
-    ("ozone_today", "data/processed/sandiego_site_daily_ozone_weather_fire.csv"),
-    ("pm25_today",  "data/processed/sandiego_site_daily_pm25_weather_fire.csv"),
+    ("ozone_today", os.path.join(processed_dir, "sandiego_site_daily_ozone_weather_fire.csv")),
+    ("pm25_today",  os.path.join(processed_dir, "sandiego_site_daily_pm25_weather_fire.csv")),
 ]
 
 '''
@@ -71,6 +78,9 @@ for target, path in DATASETS:
     
     # train --> learning weights from training years
     model.fit(train[feats], train[target])
+    
+    os.makedirs("model", exist_ok=True)
+    joblib.dump(model, f"model/{target.replace('_today', '')}_lr.pkl")
 
     # predict on test years + score it
     pred = model.predict(test[feats])           # model's guesses
@@ -100,3 +110,4 @@ for target, path in DATASETS:
     print(f"MAE: {mae:.5f}")
     print(f"R²: {r2:.5f}")
     print(f"Baseline RMSE: {base_rmse:.5f}\n")
+    
