@@ -6,7 +6,7 @@ import os
 
 import pandas as pd
 
-START, END = pd.Timestamp("2016-01-01"), pd.Timestamp("2026-10-29")
+START, END = pd.Timestamp("2002-01-01"), pd.Timestamp("2026-11-20")
 
 
 counties = {
