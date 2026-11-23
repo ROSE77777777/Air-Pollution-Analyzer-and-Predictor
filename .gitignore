@@ -1,4 +1,9 @@
-   *.json
-   *.csv
-   !sandiego_daily_wildfires.csv
-   cache/
+*.json
+*.csv
+!sandiego_daily_wildfires.csv
+cache/
+node_modules
+.env
+*.pkl
+__pycache__/
+*.pyc

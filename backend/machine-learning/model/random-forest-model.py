@@ -62,25 +62,25 @@ def random_forest_model(X_train,y_train,X_test,y_test):
 
     print(f"RSME: {rmse:.3f}")
     print(f"MAE: {mae:.3f}")
-    print(f"RÂ²: {r2:.3f}")
+    print(f"RÂ²: {r2:.3f}\n")
     return regressor 
 
 def create_and_save_model(): 
-    for pollutant in ("pm25","ozone"):
+    for pollutant in ("ozone","pm25"):
         df = pd.read_csv(os.path.join(processed_dir, f"sandiego_site_daily_{pollutant}_weather_fire.csv"))
         X_train, y_train, X_test, y_test = preprocessing(df)
         
         if(pollutant == "pm25"): 
-            print("PM25")
+            print("pm25_today")
             pm25_random_forest = random_forest_model(X_train, y_train, X_test, y_test)
             #Saves the model and if want it saved to a specific area then change it 
-            joblib.dump(pm25_random_forest, os.path.join(model_dir, "pm25_rf.pkl"))
+            joblib.dump(pm25_random_forest, os.path.join(model_dir, "pm25_gb.pkl"))
 
         else: 
-            print("Ozone")
+            print("ozone_today")
             ozone_random_forest = random_forest_model(X_train, y_train, X_test, y_test)
             #Saves the model and if want it saved to a specific area then change it 
-            joblib.dump(ozone_random_forest, os.path.join(model_dir, "ozone_rf.pkl"))
+            joblib.dump(ozone_random_forest, os.path.join(model_dir, "ozone_gb.pkl"))
 
 
 def main(): 
