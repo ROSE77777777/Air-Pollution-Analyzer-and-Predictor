@@ -1,4 +1,3 @@
-
 import openmeteo_requests
 import pandas as pd
 import os 
@@ -71,7 +70,7 @@ def main():
         #get the weather values 
         daily_data = {
             "date": dates,
-            "location": name,
+            "site_name": name,
             "lat": [coordinates[0]] * len(dates),
             "lon": [coordinates[1]] * len(dates),
             "temp_max_c": daily.Variables(0).ValuesAsNumpy(),
@@ -96,7 +95,7 @@ def main():
     print(final_df)
 
     #save the csv so it can be used 
-    filename = "san_diego_weather_forecast_" + datetime.now().strftime("%Y%m%d") + ".csv"
+    filename = "sandiego_weather_live_" + datetime.now().strftime("%Y%m%d") + ".csv"
     output_path = os.path.join(live_value_dir, filename)
     final_df.to_csv(output_path, index=False)
 
