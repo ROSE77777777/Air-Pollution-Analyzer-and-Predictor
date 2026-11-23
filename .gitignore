@@ -2,3 +2,8 @@
    *.csv
    !sandiego_daily_wildfires.csv
    cache/
+fire_archive_M-C61_835771.json
+backend/machine-learning/model/model-outputs/ozone_lr.pkl
+backend/machine-learning/model/model-outputs/ozone_rf.pkl
+backend/machine-learning/model/model-outputs/pm25_lr.pkl
+backend/machine-learning/model/model-outputs/pm25_rf.pkl

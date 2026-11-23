@@ -17,7 +17,7 @@ from sklearn.preprocessing import LabelEncoder
 
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 processed_dir = os.path.join(base, "data", "processed")
-model_dir = os.path.join(base, "model")
+model_dir = os.path.join(base, "model", "model-outputs")
 os.makedirs(model_dir, exist_ok=True)
 
 def preprocessing(df): 

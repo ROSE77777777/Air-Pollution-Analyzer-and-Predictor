@@ -22,7 +22,7 @@ import os                                                                       
 
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 processed_dir = os.path.join(base, "data", "processed")
-model_dir = os.path.join(base, "model")
+model_dir = os.path.join(base, "model", "model-outputs")
 os.makedirs(model_dir, exist_ok=True)
 
 DATASETS = [
@@ -79,8 +79,7 @@ for target, path in DATASETS:
     # train --> learning weights from training years
     model.fit(train[feats], train[target])
     
-    os.makedirs("model", exist_ok=True)
-    joblib.dump(model, f"model/{target.replace('_today', '')}_lr.pkl")
+    joblib.dump(model, os.path.join(model_dir, f"{target.replace('_today', '')}_lr.pkl"))
 
     # predict on test years + score it
     pred = model.predict(test[feats])           # model's guesses
