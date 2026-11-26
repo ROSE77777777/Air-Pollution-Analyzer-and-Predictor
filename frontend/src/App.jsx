@@ -11,15 +11,88 @@ const LOCATIONS = [{ id: 'san-diego', name: 'San Diego', region: 'California' }]
 
 // `who` = WHO 2021 24-hour guideline (µg/m³)
 const POLLUTANTS = [
-  { id: 'pm25', code: 'PM2.5', name: 'Fine particles', who: 15, base: 15, noun: 'Fine particle levels' },
-  { id: 'o3', code: 'Ozone', name: 'Inorganic gas', who: 100, base: 60, noun: 'Ozone' }
+  { id: 'aqi', code: 'AQI', name: 'Air Quality Index', unit: 'AQI', who: 100, isAqi: true, noun: 'Air quality index values' },
+  { id: 'pm25', code: 'PM2.5', name: 'Fine particles', unit: 'µg/m³', who: 15, base: 15, noun: 'Fine particle levels' },
+  { id: 'o3', code: 'Ozone', name: 'Inorganic gas', unit: 'µg/m³', who: 100, base: 60, noun: 'Ozone' },
 ]
+
+/* ------- AIR QUALITY INDEX (US EPA) ------- */
+// The day's AQI is the HIGHER of the PM2.5 AQI and the ozone AQI.
+// Each pollutant is first converted to its own 0–500 AQI using the EPA breakpoint tables.
+// Rows: [concentration low, concentration high, AQI low, AQI high]
+// 24-hour PM2.5, µg/m³ (EPA table updated in 2024)
+const PM25_BREAKPOINTS = [
+  [0.0, 9.0, 0, 50],
+  [9.1, 35.4, 51, 100],
+  [35.5, 55.4, 101, 150],
+  [55.5, 125.4, 151, 200],
+  [125.5, 225.4, 201, 300],
+  [225.5, 325.4, 301, 500],
+]
+// 8-hour ozone, ppm
+const O3_BREAKPOINTS = [ 
+  [0.0, 0.054, 0, 50],
+  [0.055, 0.07, 51, 100],
+  [0.071, 0.085, 101, 150],
+  [0.086, 0.105, 151, 200],
+  [0.106, 0.2, 201, 300],
+]
+const AQI_CATEGORIES = [ 
+  { max: 50, name: 'Good', color: '#00e400' },
+  { max: 100, name: 'Moderate', color: '#ffff00' },
+  { max: 150, name: 'Unhealthy for sensitive groups', color: '#ff7e00' },
+  { max: 200, name: 'Unhealthy', color: '#ff0000' },
+  { max: 300, name: 'Very unhealthy', color: '#8f3f97' },
+  { max: Infinity, name: 'Hazardous', color: '#7e0023' },
+]
+const aqiCategory = (aqi) => AQI_CATEGORIES.find((c) => aqi <= c.max)
+
+// Straight-line interpolation inside the matching breakpoint row (EPA formula)
+function toAqi(c, table, digits) {
+  const f = 10 ** digits
+  const cc = Math.floor(c * f) / f 
+  const row = table.find(([, hi]) => cc <= hi) ?? table.at(-1)
+  const [cLo, cHi, iLo, iHi] = row
+  return Math.round(((iHi - iLo) / (cHi - cLo)) * (Math.min(cc, cHi) - cLo) + iLo)
+}
+const aqiPm25 = (ugm3) => toAqi(ugm3, PM25_BREAKPOINTS, 1)
+const aqiO3 = (ugm3) => toAqi(ugm3 / 1962, O3_BREAKPOINTS, 3) 
+
+// Combine the two pollutants into one AQI value and note which one was higher
+function combineAqi(pm, o3) {
+  const a = aqiPm25(pm)
+  const b = aqiO3(o3)
+  return { value: Math.max(a, b), main: a >= b ? 'PM2.5' : 'Ozone' }
+}
+
+// SAMPLE DATA: AQI history/forecast built from the PM2.5 and ozone sample data.
+// Once the backend sends AQI directly, these two functions can be removed.
+// (Ozone AQI officially uses an 8-hour average; the sample daily mean stands in for it here.)
+function makeAqiHistory(locId) {
+  const pm = makeHistory(locId, POLLUTANTS.find((p) => p.id === 'pm25'))
+  const o3 = makeHistory(locId, POLLUTANTS.find((p) => p.id === 'o3'))
+  return pm.map((d, i) => ({ date: d.date, ...combineAqi(d.value, o3[i].value) }))
+}
+function makeAqiForecast(locId) {
+  const pm = makeForecast(locId, POLLUTANTS.find((p) => p.id === 'pm25'))
+  const o3 = makeForecast(locId, POLLUTANTS.find((p) => p.id === 'o3'))
+  return pm.map((d, i) => {
+    const mean = combineAqi(d.mean, o3[i].mean)
+    return {
+      date: d.date,
+      mean: mean.value,
+      main: mean.main,
+      lo: combineAqi(d.lo, o3[i].lo).value,
+      hi: combineAqi(d.hi, o3[i].hi).value,
+    }
+  })
+}
 
 const UNIT = 'µg/m³'
 const TODAY = new Date()
 TODAY.setHours(0, 0, 0, 0)
 const LAST_OBSERVED = TODAY
-const HISTORY_DAYS = 30
+const HISTORY_DAYS = 7
 const FORECAST_DAYS = 7 // how many days ahead you can pick (for right now max 1 week)
 
 function addDays(date, n) {
@@ -59,6 +132,7 @@ function seed(str) {
 }
 
 function makeHistory(locId, pol) {
+  if (pol.isAqi) return makeAqiHistory(locId)
   const r = seed(locId + pol.id)
   const level = pol.base * (0.7 + r() * 0.6)
   let v = level
@@ -76,6 +150,7 @@ function makeHistory(locId, pol) {
 
 // Returns one forecast per day for the next FORECAST_DAYS days
 function makeForecast(locId, pol) {
+  if (pol.isAqi) return makeAqiForecast(locId)
   const isDesignDefault = locId === 'san-diego' && pol.id === 'pm25'
   const history = makeHistory(locId, pol)
   const r = seed(locId + pol.id + 'forecast')
@@ -105,9 +180,8 @@ const tabFromHash = () => {
 export default function App() {
   const [locId, setLocId] = useState(LOCATIONS[0].id)
   const loc = LOCATIONS.find((l) => l.id === locId)
-  const [polId, setPolId] = useState('pm25')
+  const [polId, setPolId] = useState('aqi')
   const [dateIdx, setDateIdx] = useState(0)
-  const [range, setRange] = useState(7)
   const [tab, setTab] = useState(tabFromHash)
   const [running, setRunning] = useState(false)
   const [prediction, setPrediction] = useState(null) 
@@ -123,6 +197,7 @@ export default function App() {
   }, [])
 
   const pol = POLLUTANTS.find((p) => p.id === polId)
+  const decimals = pol.isAqi ? 0 : 1
   const key = `${locId}|${polId}`
 
   const history = useMemo(() => makeHistory(locId, pol), [locId, pol])
@@ -253,20 +328,16 @@ export default function App() {
             <div className="trend-head">
               <div>
                 <h2>Air quality over time</h2>
-                <p className="sub">{loc.name} · Daily mean {pol.code} concentration</p>
-              </div>
-              <div className="segmented" role="group" aria-label="Time range">
-                {[7, 30].map((n) => (
-                  <button key={n} className={range === n ? 'is-active' : ''} onClick={() => setRange(n)}>
-                    {n} days
-                  </button>
-                ))}
+                <p className="sub">
+                  {loc.name} ·{' '}
+                  {pol.isAqi ? 'Daily air quality index (the higher of PM2.5 and ozone)' : `Daily mean ${pol.code} concentration`}
+                </p>
               </div>
             </div>
 
             <div className="stats">
-              <Stat label={`Latest observed · ${fmtShort(LAST_OBSERVED)}`} value={latest} unit={UNIT} />
-              <Stat label="7-day average" value={weekAvg} unit={UNIT} />
+              <Stat label={`Latest observed · ${fmtShort(LAST_OBSERVED)}`} value={latest} unit={pol.unit} decimals={decimals} />
+              <Stat label="7-day average" value={weekAvg} unit={pol.unit} decimals={decimals} />
               <div className="stat">
                 <div className="stat-label">{isTomorrow ? 'Tomorrow' : fmtShort(targetDate)} vs. latest</div>
                 {change === null ? (
@@ -282,10 +353,12 @@ export default function App() {
             </div>
 
             <TrendChart
-              data={history.slice(-range)}
+              data={history.slice(-7)}
               forecast={series ? series.slice(0, dateIdx + 1) : null}
               who={pol.who}
-              showDots={range <= 7}
+              showDots
+              unit={pol.unit}
+              decimals={decimals}
             />
 
             <div className="legend">
@@ -294,7 +367,10 @@ export default function App() {
                 <span><i className="lg-dash" /> Forecast</span>
                 <span><i className="lg-box" /> 80% interval</span>
               </div>
-              <span><i className="lg-who" /> WHO daily guideline: {pol.who} {UNIT}</span>
+              <span>
+                <i className="lg-who" />{' '}
+                {pol.isAqi ? 'AQI 100: above this is unhealthy for sensitive groups' : `WHO daily guideline: ${pol.who} ${pol.unit}`}
+              </span>
             </div>
           </article>
 
@@ -308,15 +384,29 @@ export default function App() {
 
             {forecast ? (
               <>
-                <div className="outlook-label">Predicted daily mean</div>
+                <div className="outlook-label">{pol.isAqi ? 'Predicted air quality index' : 'Predicted daily mean'}</div>
                 <div className="big-number">
-                  {forecast.mean.toFixed(1)}<span>{UNIT}</span>
+                  {forecast.mean.toFixed(decimals)}<span>{pol.unit}</span>
                 </div>
-                <div className={`guideline-status ${forecast.mean <= pol.who ? '' : 'is-above'}`}>
-                  <CheckIcon />
-                  {forecast.mean <= pol.who ? 'Below' : 'Above'} the WHO daily guideline
-                </div>
-                <GuidelineBar value={forecast.mean} who={pol.who} />
+
+                {pol.isAqi ? (
+                  <>
+                    <div className={`guideline-status ${forecast.mean <= 100 ? '' : 'is-above'}`}>
+                      <i className="aqi-swatch" style={{ background: aqiCategory(forecast.mean).color }} />
+                      {aqiCategory(forecast.mean).name}
+                      <span className="aqi-main">· mainly {forecast.main}</span>
+                    </div>
+                    <AqiBar value={forecast.mean} />
+                  </>
+                ) : (
+                  <>
+                    <div className={`guideline-status ${forecast.mean <= pol.who ? '' : 'is-above'}`}>
+                      <CheckIcon />
+                      {forecast.mean <= pol.who ? 'Below' : 'Above'} the WHO daily guideline
+                    </div>
+                    <GuidelineBar value={forecast.mean} who={pol.who} />
+                  </>
+                )}
 
                 <div className="interval">
                   <div>
@@ -324,7 +414,7 @@ export default function App() {
                     <div className="interval-sub">A likely range, not a guarantee</div>
                   </div>
                   <div className="interval-value">
-                    {forecast.lo.toFixed(1)}–{forecast.hi.toFixed(1)}
+                    {forecast.lo.toFixed(decimals)}–{forecast.hi.toFixed(decimals)}
                   </div>
                 </div>
 
@@ -335,7 +425,7 @@ export default function App() {
                   </div>
                   <p>
                     {pol.noun} are expected to {change < 0 ? 'fall' : 'rise'} {Math.abs(change).toFixed(1)}% from
-                    the latest observed daily average.
+                    the latest observed daily {pol.isAqi ? 'value' : 'average'}.
                   </p>
                 </div>
               </>
@@ -1746,12 +1836,12 @@ function Field({ label, icon, children, chevron = true }) {
   )
 }
 
-function Stat({ label, value, unit }) {
+function Stat({ label, value, unit, decimals = 1 }) {
   return (
     <div className="stat">
       <div className="stat-label">{label}</div>
       <div className="stat-value">
-        {value.toFixed(1)}
+        {value.toFixed(decimals)}
         <span className="stat-unit">{unit}</span>
       </div>
     </div>
@@ -1785,6 +1875,30 @@ function GuidelineBar({ value, who }) {
         <span>0</span>
         <span className="gbar-who-label">{who} · WHO guideline</span>
         <span>{max} {UNIT}</span>
+      </div>
+    </div>
+  )
+}
+
+/* ------- AQI COLOR BAR ------- */
+function AqiBar({ value }) {
+  const max = 200
+  const pct = Math.min(value / max, 1) * 100
+  const bands = AQI_CATEGORIES.filter((c) => c.max <= max)
+  return (
+    <div className="gbar aqi-bar">
+      <div className="gbar-track aqi-track">
+        {bands.map((c, i) => (
+          <span key={c.name} style={{ left: `${(i * 50 * 100) / max}%`, width: `${(50 * 100) / max}%`, background: c.color }} />
+        ))}
+        <div className="gbar-marker" style={{ left: `${pct}%` }} />
+      </div>
+      <div className="gbar-labels aqi-labels">
+        <span>0</span>
+        <span>50</span>
+        <span>100</span>
+        <span>150</span>
+        <span>200+</span>
       </div>
     </div>
   )
@@ -1826,7 +1940,7 @@ function niceStep(max) {
   return [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw)
 }
 
-function TrendChart({ data, forecast, who, showDots }) {
+function TrendChart({ data, forecast, who, showDots, unit = UNIT, decimals = 1 }) {
   const wrapRef = useRef(null)
   const W = Math.max(useWidth(wrapRef), 300)
   const H = 260
@@ -1863,7 +1977,7 @@ function TrendChart({ data, forecast, who, showDots }) {
 
   return (
     <div className="chart" ref={wrapRef}>
-      <div className="chart-unit">{UNIT}</div>
+      <div className="chart-unit">{unit}</div>
       <svg width={W} height={H} role="img" aria-label="Daily concentration chart">
         {target && (
           <rect className="c-band" x={last.x} y={pad.t} width={W - last.x - 2} height={y(0) - pad.t} rx="4" />
@@ -1880,7 +1994,7 @@ function TrendChart({ data, forecast, who, showDots }) {
         {showDots &&
           pts.map((p, i) => (
             <circle key={i} className="c-dot" cx={p.x} cy={p.y} r="3.5">
-              <title>{`${fmtShort(data[i].date)}: ${data[i].value} ${UNIT}`}</title>
+              <title>{`${fmtShort(data[i].date)}: ${data[i].value} ${unit}`}</title>
             </circle>
           ))}
         {target && (
@@ -1893,13 +2007,13 @@ function TrendChart({ data, forecast, who, showDots }) {
             />
             {fpts.map((p, i) => (
               <circle key={i} className="c-fdot" cx={p.x} cy={p.y} r={i === fpts.length - 1 ? 4.5 : 3}>
-                <title>{`${fmtShort(f[i].date)} forecast: ${f[i].mean} ${UNIT}`}</title>
+                <title>{`${fmtShort(f[i].date)} forecast: ${f[i].mean} ${unit}`}</title>
               </circle>
             ))}
             <g transform={`translate(${boxX},${pad.t + 10})`}>
               <rect className="c-callout" width={box.w} height={box.h} rx="6" />
               <text className="c-callout-k" x="12" y="19">{fmtShort(target.date).toUpperCase()} · FORECAST</text>
-              <text className="c-callout-v" x="12" y="40">{target.mean.toFixed(1)} {UNIT}</text>
+              <text className="c-callout-v" x="12" y="40">{target.mean.toFixed(decimals)} {unit}</text>
             </g>
           </>
         )}
