@@ -23,8 +23,8 @@ def main():
     today = datetime.now().strftime("%Y%m%d")
 
     #retrieve the fire and weather csv 
-    fires = pd.read_csv(os.path.join(live_values_dir, f"sandiego_wildfires_live_{today}.csv"), parse_dates=["date"])
-    weather = pd.read_csv(os.path.join(live_values_dir, f"sandiego_weather_live_{today}.csv"), parse_dates=["date"])
+    fires = pd.read_csv(os.path.join(live_values_dir, f"sandiego_wildfires_live.csv"), parse_dates=["date"])
+    weather = pd.read_csv(os.path.join(live_values_dir, f"sandiego_weather_live.csv"), parse_dates=["date"])
 
     #only keep the columns we need from fires (the fire file also has site_id, which would create duplicate columns when merged)
     fires = fires[["site_name", "date", "fires_within_250km", "nearest_fire_km", "frp_sum_250km"]]
@@ -33,8 +33,8 @@ def main():
     weather = weather.drop(columns=["lat", "lon"])
 
     for pollutant in ("pm25", "ozone"):
-        input_file = os.path.join(live_values_dir, f"sandiego_{pollutant}_live_{today}.csv")
-        output_file = os.path.join(live_values_dir, f"sandiego_{pollutant}_{today}.csv")
+        input_file = os.path.join(live_values_dir, f"sandiego_{pollutant}_live.csv")
+        output_file = os.path.join(live_values_dir, f"sandiego_{pollutant}.csv")
 
         df = pd.read_csv(input_file, dtype={"site_id": str}, parse_dates=["date"])
 

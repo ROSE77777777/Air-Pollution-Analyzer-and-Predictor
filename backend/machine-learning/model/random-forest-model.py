@@ -74,13 +74,13 @@ def create_and_save_model():
             print("pm25_today")
             pm25_random_forest = random_forest_model(X_train, y_train, X_test, y_test)
             #Saves the model and if want it saved to a specific area then change it 
-            joblib.dump(pm25_random_forest, os.path.join(model_dir, "pm25_gb.pkl"))
+            joblib.dump(pm25_random_forest, os.path.join(model_dir, "pm25_rf.pkl"))
 
         else: 
             print("ozone_today")
             ozone_random_forest = random_forest_model(X_train, y_train, X_test, y_test)
             #Saves the model and if want it saved to a specific area then change it 
-            joblib.dump(ozone_random_forest, os.path.join(model_dir, "ozone_gb.pkl"))
+            joblib.dump(ozone_random_forest, os.path.join(model_dir, "ozone_rf.pkl"))
 
 
 def main(): 
