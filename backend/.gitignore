@@ -3,3 +3,4 @@ node_modules
 *.pkl
 __pycache__/
 *.pyc
+!sandiego_daily_wildfires.csv
