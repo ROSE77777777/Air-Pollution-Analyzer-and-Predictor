@@ -144,129 +144,189 @@ def get_live_inputs(site_name):
 
     # each file has 7 days per site
     # starting today = earliest date is the prediction day
-    oz = ozone_df[ozone_df["site_name"] == site_name].sort_values("date").iloc[0]
-    pm = pm25_df[pm25_df["site_name"] == site_name].sort_values("date").iloc[0]
+    oz_rows = ozone_df[ozone_df["site_name"] == site_name].sort_values("date")
+    pm_rows = pm25_df[pm25_df["site_name"] == site_name].sort_values("date")
+    
+    days = []
+    
+    # for loop used to "staircase" future predictions
+    for i in range(len(oz_rows)):
+        
+        oz = oz_rows.iloc[i]
+        pm = pm_rows.iloc[i]
 
-    inputs = {
-        "site_name": site_name,
-        "date": oz["date"].date(),
-        "lat": oz["lat"],
-        "lon" : oz["lon"],
-        "ozone_yesterday": oz["ozone_yesterday"],
-        "pm25_yesterday": pm["pm25_yesterday"],
-    }
+        inputs = {
+            "site_name": site_name,
+            "date": oz["date"].date(),
+            "lat": oz["lat"],
+            "lon" : oz["lon"],
+            "ozone_yesterday": oz["ozone_yesterday"],           # only day 0 would have the real value
+            "pm25_yesterday": pm["pm25_yesterday"],
+        }
+        
+        # weather and fire values are identical in both files
+        # read values from just one file instead
+        for col in WEATHER_COLS + FIRE_COLS:
+            inputs[col] = oz[col]
+        
+        days.append(inputs)
 
-    # weather and fire values are identical in both files
-    # read values from just one file instead
-    for col in WEATHER_COLS + FIRE_COLS:
-        inputs[col] = oz[col]
-
-    return inputs
+    return days
 
 ######################################
 # FINAL STEP HELPER FOR MAIN CALLING #
 ######################################
 # runs all models for one site
 # returns the results as a dictionary
+
+# name, file suffix
+MODEL_SPECS = [("linear_regression", "lr"), ("random_forest", "rf"), ("gradient_boosting", "gb")]
+
 def predict_site(site_name):
     
     # getting sites raw values from merged csv files
-    inputs = get_live_inputs(site_name)
-
-    # models need values that aren't raw inputs (aka derived features)
-    rad = np.deg2rad(inputs["wind_dir_deg"])    # convert from deg to rad
-    month = inputs["date"].month
-
-    # creating one dictionary to hold every raw and derived value
-    # --> col can be pulled out by just their name
-    features = dict(inputs)
-    features.update({
-        "wind_dir_sin": np.sin(rad), "wind_dir_cos": np.cos(rad),   # circular encoding of wind dir
-        "month": month,
-        "month_sin": np.sin((2 * np.pi * month) / 12),              # circular encoding of month
-        "month_cos": np.cos((2 * np.pi * month) / 12),
-        "date_ordinal": inputs["date"].toordinal(),                 # random forest + grad boosting
-    })
+    days = get_live_inputs(site_name)
 
     # dict func returns --> json file
     # + convert into json friendly formatting
     result = {
         "site_name": site_name,
-        "date" : str(inputs["date"]),
-        "lat": float(inputs["lat"]),
-        "lon": float(inputs["lon"]),
-        "pollutants": {},
-        "overall_aqi": {},
+        "date" : str(days[0]["date"]),
+        "lat": float(days[0]["lat"]),
+        "lon": float(days[0]["lon"]),
+        "forecast": [],
     }
     
-    # temp model name ({pollutant: aqi}) for overall aqi
-    overall = {}
+    # model's latest prediction per pollutant --> use as next day's "yesterday_pollutant"
+    carry = {}
+    
+    # LOOP!!!
+    # loop over the next 6 days
+    for day_num, inputs in enumerate(days):
 
-    # for loop to run through every model once for ozone and pm2./5
-    for pollutant in ("ozone", "pm25"):
-        lag = f"{pollutant}_yesterday"              # yesterday's reading col for pollutant
-        entry = {"models": {}}
-        result["pollutants"][pollutant] = entry
-
-        # models can't predict without yesterday's reading
-        # skip instead of crashing
-        if pd.isna(features[lag]):
-            entry["status"] = "skipped: no yesterday reading"
-            continue
-        entry["yesterday"] = float(features[lag])
-
-        # 18 features
-        # linear reg: trained with sin/cos col instead of raw wind dir
-        lr_cols = [lag] + WEATHER_COLS_NO_DIR + FIRE_COLS + ["wind_dir_sin", "wind_dir_cos", "month_sin", "month_cos"]
+        # models need values that aren't raw inputs (aka derived features)
+        rad = np.deg2rad(inputs["wind_dir_deg"])    # convert from deg to rad
+        month = inputs["date"].month
         
-        # 19 features
-        # random forest/grad boosting: trained with ordinal and raw wind dir
-        rf_cols = ["date_ordinal", "lat", "lon", "month", lag] + WEATHER_COLS + FIRE_COLS
+        # creating one dictionary to hold every raw and derived value
+        # --> col can be pulled out by just their name
+        features = dict(inputs)
+        features.update({
+            "wind_dir_sin": np.sin(rad), "wind_dir_cos": np.cos(rad),   # circular encoding of wind dir
+            "month": month,
+            "month_sin": np.sin((2 * np.pi * month) / 12),              # circular encoding of month
+            "month_cos": np.cos((2 * np.pi * month) / 12),
+            "date_ordinal": inputs["date"].toordinal(),                 # random forest + grad boosting
+        })
+        
+        day_result = {"date": str(inputs["date"]), "day":day_num,
+                      "pollutants": {}, "overall_aqi": {}}
 
-        # all of the 1 row tables
-        lr_row = pd.DataFrame([[features[c] for c in lr_cols]], columns=lr_cols)
-        rf_row = pd.DataFrame([[features[c] for c in rf_cols]], columns=rf_cols)
+        overall = {}
 
-        models = [
-            ("linear_regression", "lr", lr_row),
-            ("random_forest","rf", rf_row.values),
-            ("gradient_boosting", "gb",rf_row.values),
-        ]
+        # for loop to run through every model once for ozone and pm2./5
+        for pollutant in ("ozone", "pm25"):
+            lag = f"{pollutant}_yesterday"              # yesterday's reading col for pollutant
+            entry = {"models": {}}
+            day_result["pollutants"][pollutant] = entry
 
-        for name, suffix, X in models:
-            model = load_model(pollutant, suffix)
-
-            # missing .pkl file = record it + move on to next model
-            if model is None:
-                entry["models"][name] = {"status": "model file not found"}
-                continue
-
-            pred = float(model.predict(X)[0])       # predicted conc
-            aqi = calc_aqi(pollutant, pred)         # converted to AQI value
+            # 18 features
+            # linear reg: trained with sin/cos col instead of raw wind dir
+            lr_cols = [lag] + WEATHER_COLS_NO_DIR + FIRE_COLS + ["wind_dir_sin", "wind_dir_cos", "month_sin", "month_cos"]
             
+            # 19 features
+            # random forest/grad boosting: trained with ordinal and raw wind dir
+            rf_cols = ["date_ordinal", "lat", "lon", "month", lag] + WEATHER_COLS + FIRE_COLS
+
+            # # all of the 1 row tables
+            # lr_row = pd.DataFrame([[features[c] for c in lr_cols]], columns=lr_cols)
+            # rf_row = pd.DataFrame([[features[c] for c in rf_cols]], columns=rf_cols)
+
+            # models = [
+            #     ("linear_regression", "lr", lr_row),
+            #     ("random_forest","rf", rf_row.values),
+            #     ("gradient_boosting", "gb",rf_row.values),
+            # ]
+
+            for name, suffix in MODEL_SPECS:
+                
+                #model = load_model(pollutant, suffix)
+                
+                if day_num == 0:
+                    lag_value = features[lag]
+                else:
+                    lag_value = carry.get((name, pollutant), np.nan)
+                    
+                # models can't predict without yesterday's reading
+                # skip instead of crashing
+                if pd.isna(lag_value):
+                    entry["models"][name] = {"status": "skipped: no yesterday value"}
+                    continue
+                
+                model = load_model(pollutant, suffix)
+
+                # missing .pkl file = record it + move on to next model
+                if model is None:
+                    entry["models"][name] = {"status": "model file not found"}
+                    continue
+                
+                # mode's row with own "yesterday_pollutant" value swapped in instead
+                row_features = dict(features)
+                row_features[lag] = lag_value
+                
+                # pick which column the model was trained on
+                # note that else is for both rf and gd; they just share the same layout
+                if name == "linear_regression":
+                    cols = lr_cols
+                else:
+                    cols = rf_cols
+                
+                # get values for the cols; same order as cols
+                values= []
+                for c in cols:
+                    values.append(row_features[c])
+                
+                # one-row table w col names attached
+                row = pd.DataFrame([values], columns=cols)
+
+                # linear reg trained on table w col names
+                # rf and gd trained on plain array -> strip names
+                if name == "linear_regression":
+                    X = row
+                else:
+                    X = row.values
+
+                pred = float(model.predict(X)[0])       # predicted conc
+                aqi = calc_aqi(pollutant, pred)         # converted to AQI value
+                
+                # tomorrows "yesterday_pollutant"
+                carry[(name, pollutant)] = pred
+                
+                entry["models"][name] = {
+                    "predicted_concentration": round(pred, 4),
+                    "aqi": aqi,
+                    "category": category(aqi),
+                    "yesterday_value": round(float(lag_value), 4),
+                    "yesterday_source": "observed" if day_num == 0 else "predicted",        # from API or our own prediction
+                }
+                
+                # AQI for overall calc
+                overall.setdefault(name, {})[pollutant] = aqi
+
+        # overall AQI per model = the higher of ozone and PM2.5
+        # per EPA we report the worst pollutant
+        for name, aqis in overall.items():
             
-            entry["models"][name] = {
-                "predicted_concentration": round(pred, 4),
-                "aqi": aqi,
-                "category": category(aqi),
+            # determine which pollutant has higher AQI
+            driver = max(aqis, key=aqis.get)  
+            
+            day_result["overall_aqi"][name] = {
+                "aqi" : aqis[driver],
+                "category": category(aqis[driver]),
+                "driving_pollutant": driver,
             }
             
-            # AQI for overall calc
-            overall.setdefault(name, {})[pollutant] = aqi
-
-    # overall AQI per model = the higher of ozone and PM2.5
-    # per EPA we report the worst pollutant
-    for name, aqis in overall.items():
-        
-        # determine which pollutant has higher AQI
-        driver = max(aqis, key=aqis.get)  
-        
-
-        result["overall_aqi"][name] = {
-            "aqi" : aqis[driver],
-            "category": category(aqis[driver]),
-            "driving_pollutant": driver,
-        }
+        result["forecast"].append(day_result)
 
     return result
 
