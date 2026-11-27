@@ -137,10 +137,10 @@ def run_script(filename):
 # reads the newest merged files + returns one site's inputs as a dictionary
 def get_live_inputs(site_name):
 
-    # "sandiego_ozone_2*" matches merged files (ex: sandiego_ozone_20261123.csv)
+    # "sandiego_ozone.csv" matches merged files 
     # skips raw files (ex: sandiego_ozone_live_*)
-    ozone_df = pd.read_csv(newest_file("sandiego_ozone_2*.csv"), parse_dates=["date"])
-    pm25_df = pd.read_csv(newest_file("sandiego_pm25_2*.csv"), parse_dates=["date"])
+    ozone_df = pd.read_csv(newest_file("sandiego_ozone.csv"), parse_dates=["date"])
+    pm25_df = pd.read_csv(newest_file("sandiego_pm25.csv"), parse_dates=["date"])
 
     # each file has 7 days per site
     # starting today = earliest date is the prediction day

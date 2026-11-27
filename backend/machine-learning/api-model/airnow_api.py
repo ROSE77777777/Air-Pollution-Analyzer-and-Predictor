@@ -201,7 +201,7 @@ def main():
 
         live_file = os.path.join(
             live_value_dir,
-            f"sandiego_{pollutant}_live_" + predict_date.strftime("%Y%m%d.csv")
+            f"sandiego_{pollutant}_live.csv"
         )
 
         live_df.to_csv(live_file, index=False)

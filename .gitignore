@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 *.json
 *.csv
 !sandiego_daily_wildfires.csv
@@ -9,4 +7,3 @@ node_modules
 *.pkl
 __pycache__/
 *.pyc
->>>>>>> b54038d88787caff198458a5cdc0b5ad30e8d6c6

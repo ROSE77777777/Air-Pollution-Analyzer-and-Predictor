@@ -98,7 +98,7 @@ def main():
 
     #save the csv file into the lives-values folder
     os.makedirs(live_value_dir, exist_ok=True)
-    filename = "sandiego_wildfires_live_" + datetime.now().strftime("%Y%m%d") + ".csv"
+    filename = "sandiego_wildfires_live.csv" 
     output_path = os.path.join(live_value_dir, filename)
     daily.to_csv(output_path, index=False)
     print(daily)

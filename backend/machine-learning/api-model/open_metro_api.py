@@ -95,7 +95,7 @@ def main():
     print(final_df)
 
     #save the csv so it can be used 
-    filename = "sandiego_weather_live_" + datetime.now().strftime("%Y%m%d") + ".csv"
+    filename = "sandiego_weather_live.csv"
     output_path = os.path.join(live_value_dir, filename)
     final_df.to_csv(output_path, index=False)
 
