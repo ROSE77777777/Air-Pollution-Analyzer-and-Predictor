@@ -1,0 +1,6 @@
+node_modules
+.env
+*.pkl
+__pycache__/
+*.pyc
+!sandiego_daily_wildfires.csv
