@@ -69,7 +69,7 @@ for target, path in DATASETS:
     #lag = lag_col
         
     # split data by train/testing years
-    train = df[df["year"].between(2016, 2023)]
+    train = df[df["year"].between(2002, 2023)]
     test  = df[df["year"].between(2024, 2025)]
 
 

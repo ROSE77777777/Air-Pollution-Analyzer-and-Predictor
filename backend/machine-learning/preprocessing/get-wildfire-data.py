@@ -21,11 +21,11 @@ import os
 base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 processed_dir = os.path.join(base, "data", "processed")
 
-INPUT_FILE = "fire_archive_M-C61_835771.json"
+INPUT_FILE = "fire_archive_M-C61_857010.json"
 OUTPUT_FILE = os.path.join(processed_dir, "sandiego_daily_wildfires.csv"); 
 
 # make sure it fills this entire time frame
-START_DATE = "2016-01-01"
+START_DATE = "2002-01-01"
 END_DATE = "2025-12-31"
 
 latitude = 32.7157
