@@ -7,7 +7,14 @@ import React from 'react'
 /* ------------------------------------------------------------------ */
 
 // MONITORED LOCATIONS (add more later on)
-const LOCATIONS = [{ id: 'san-diego', name: 'San Diego', region: 'California' }]
+const LOCATIONS = [
+  { id: 'chula-vista', name: 'Chula Vista', region: 'California' },
+  { id: 'alpine', name: 'Alpine', region: 'California' },
+  { id: 'camp-pendleton', name: 'Camp Pendleton', region: 'California' },
+  { id: 'donovan', name: 'Donovan', region: 'California' },
+  { id: 'san-diego-kearny-villa-rd', name: 'San Diego - Kearny Villa Rd.', region: 'California' },
+  { id: 'el-cajon-lexington-elementary-school', name: 'El Cajon - Lexington Elementary School', region: 'California' },
+]
 
 // `who` = WHO 2021 24-hour guideline (µg/m³)
 const POLLUTANTS = [
@@ -65,33 +72,29 @@ function combineAqi(pm, o3) {
   return { value: Math.max(a, b), main: a >= b ? 'PM2.5' : 'Ozone' }
 }
 
-// SAMPLE DATA: AQI history/forecast built from the PM2.5 and ozone sample data.
-// Once the backend sends AQI directly, these two functions can be removed.
+// SAMPLE DATA: AQI history built from the PM2.5 and ozone sample history.
+// Remove once the backend sends observed history.
 // (Ozone AQI officially uses an 8-hour average; the sample daily mean stands in for it here.)
 function makeAqiHistory(locId) {
   const pm = makeHistory(locId, POLLUTANTS.find((p) => p.id === 'pm25'))
   const o3 = makeHistory(locId, POLLUTANTS.find((p) => p.id === 'o3'))
   return pm.map((d, i) => ({ date: d.date, ...combineAqi(d.value, o3[i].value) }))
 }
-function makeAqiForecast(locId) {
-  const pm = makeForecast(locId, POLLUTANTS.find((p) => p.id === 'pm25'))
-  const o3 = makeForecast(locId, POLLUTANTS.find((p) => p.id === 'o3'))
-  return pm.map((d, i) => {
-    const mean = combineAqi(d.mean, o3[i].mean)
-    return {
-      date: d.date,
-      mean: mean.value,
-      main: mean.main,
-      lo: combineAqi(d.lo, o3[i].lo).value,
-      hi: combineAqi(d.hi, o3[i].hi).value,
-    }
-  })
+
+// Which ML model the backend used (the backend defaults to gradient boosting)
+const MODEL_LABELS = {
+  gradient_boosting: 'Gradient boosting',
+  random_forest: 'Random forest',
+  linear_regression: 'Linear regression',
+  average: 'Average of 3 models',
 }
 
 const UNIT = 'µg/m³'
 const TODAY = new Date()
 TODAY.setHours(0, 0, 0, 0)
 const LAST_OBSERVED = TODAY
+// Air quality is observed through yesterday; the ML forecast starts with today's date (day 0)
+const LAST_AQ_OBSERVED = addDays(TODAY, -1)
 const HISTORY_DAYS = 7
 const FORECAST_DAYS = 7 // how many days ahead you can pick (for right now max 1 week)
 
@@ -100,7 +103,7 @@ function addDays(date, n) {
   d.setDate(d.getDate() + n)
   return d
 }
-const FORECAST_DATES = Array.from({ length: FORECAST_DAYS }, (_, i) => addDays(LAST_OBSERVED, i + 1))
+const FORECAST_DATES = Array.from({ length: FORECAST_DAYS }, (_, i) => addDays(LAST_AQ_OBSERVED, i + 1))
 const toISO = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const daysBetween = (a, b) => Math.round((b - a) / 86400000)
@@ -145,27 +148,7 @@ function makeHistory(locId, pol) {
   if (locId === 'san-diego' && pol.id === 'pm25') {
     values.splice(-7, 7, 16.1, 18.0, 14.1, 15.5, 19.2, 16.4, 14.1)
   }
-  return values.map((value, i) => ({ date: addDays(LAST_OBSERVED, i - HISTORY_DAYS + 1), value }))
-}
-
-// Returns one forecast per day for the next FORECAST_DAYS days
-function makeForecast(locId, pol) {
-  if (pol.isAqi) return makeAqiForecast(locId)
-  const isDesignDefault = locId === 'san-diego' && pol.id === 'pm25'
-  const history = makeHistory(locId, pol)
-  const r = seed(locId + pol.id + 'forecast')
-  const week = avg(history.slice(-7).map((d) => d.value))
-  let v = history.at(-1).value
-  return FORECAST_DATES.map((date, i) => {
-    if (i === 0 && isDesignDefault) {
-      v = 12.4
-      return { date, mean: 12.4, lo: 9.8, hi: 15.0 }
-    }
-    const mean = Math.max(1, round1(v + (week - v) * 0.4 + (r() - 0.5) * pol.base * 0.3))
-    v = mean
-    const spread = 0.21 + i * 0.025 // uncertainty grows the further ahead you look
-    return { date, mean, lo: Math.max(0, round1(mean * (1 - spread))), hi: round1(mean * (1 + spread)) }
-  })
+  return values.map((value, i) => ({ date: addDays(LAST_AQ_OBSERVED, i - HISTORY_DAYS + 1), value }))
 }
 
 /* ------- APP FUNCTIONALITY ------- */
@@ -186,8 +169,7 @@ export default function App() {
   const [running, setRunning] = useState(false)
   const [prediction, setPrediction] = useState(null) 
   const [tempUnit, setTempUnit] = useState('F')
-  const timer = useRef()
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const [predError, setPredError] = useState(false)
 
   // Follow the hash when it changes (tab links, browser back/forward)
   useEffect(() => {
@@ -198,29 +180,50 @@ export default function App() {
 
   const pol = POLLUTANTS.find((p) => p.id === polId)
   const decimals = pol.isAqi ? 0 : 1
-  const key = `${locId}|${polId}`
 
   const history = useMemo(() => makeHistory(locId, pol), [locId, pol])
-  const latest = history.at(-1).value
   const weekAvg = round1(avg(history.slice(-7).map((d) => d.value)))
-  const series = prediction?.key === key ? prediction.forecast : null
-  const forecast = series ? series[dateIdx] : null
-  const targetDate = FORECAST_DATES[dateIdx]
-  const isTomorrow = dateIdx === 0
-  const change = forecast ? ((forecast.mean - latest) / latest) * 100 : null
+  // One request returns all three series (aqi, pm25, o3), so switching pollutant needs no new request
+  const live = prediction?.key === locId ? prediction : null
+  const series = live ? live.series[polId] : null
+  const showRange = live?.model === 'average' // a single model has no range
+  const forecastDates = series ? series.map((d) => d.date) : FORECAST_DATES
+  const forecast = series?.[dateIdx] ?? null
+  const targetDate = forecastDates[dateIdx] ?? forecastDates[0]
+  const dayOffset = daysBetween(TODAY, targetDate) // 0 = today, 1 = tomorrow
+  const dayLabel = dayOffset === 0 ? 'Today' : dayOffset === 1 ? 'Tomorrow' : fmtShort(targetDate)
+  // Yesterday's real reading, from the same file as the forecast. Before a prediction is loaded the
+  // card still shows the sample history; once loaded, a missing reading shows "—" instead of a made-up one.
+  const observedValue = live?.observed?.[polId] ?? null
+  const latest = live ? observedValue : history.at(-1).value
+  const latestDate = live?.observed?.date ? parseISO(live.observed.date) : LAST_AQ_OBSERVED
+  const change = forecast && latest > 0 ? ((forecast.mean - latest) / latest) * 100 : null
 
-  function runPrediction() {
+  // Loads the latest ML predictions for this site from the Express backend
+  async function runPrediction() {
     setRunning(true)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      const now = new Date()
+    setPredError(false)
+    try {
+      const res = await fetch(`/api/predictions?site=${locId}`)
+      if (!res.ok) throw new Error(`Prediction request failed (${res.status})`)
+      const data = await res.json()
+      const made = new Date(data.generatedAt)
       setPrediction({
-        key,
-        forecast: makeForecast(locId, pol),
-        completedAt: `${fmtShort(now)}, ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+        key: locId,
+        observed: data.observed ?? null,
+        model: data.model,
+        // dates arrive as 'YYYY-MM-DD' strings; the chart wants Date objects
+        series: Object.fromEntries(
+          Object.entries(data.series).map(([id, rows]) => [id, rows.map((r) => ({ ...r, date: parseISO(r.date) }))]),
+        ),
+        completedAt: `${fmtShort(made)}, ${made.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
       })
+      setDateIdx(0)
+    } catch {
+      setPredError(true)
+    } finally {
       setRunning(false)
-    }, 900)
+    }
   }
 
   return (
@@ -290,14 +293,13 @@ export default function App() {
               <input
                 type="date"
                 value={toISO(targetDate)}
-                min={toISO(FORECAST_DATES[0])}
-                max={toISO(FORECAST_DATES.at(-1))}
+                min={toISO(forecastDates[0])}
+                max={toISO(forecastDates.at(-1))}
                 onClick={(e) => e.currentTarget.showPicker?.()}
                 onChange={(e) => {
                   if (!e.target.value) return
-                  const [yy, mm, dd] = e.target.value.split('-').map(Number)
-                  const days = daysBetween(FORECAST_DATES[0], new Date(yy, mm - 1, dd))
-                  setDateIdx(Math.min(Math.max(days, 0), FORECAST_DAYS - 1))
+                  const i = forecastDates.findIndex((d) => toISO(d) === e.target.value)
+                  if (i >= 0) setDateIdx(i)
                 }}
               />
             </Field>
@@ -314,6 +316,8 @@ export default function App() {
             <span className={`status ${forecast ? 'is-done' : ''}`} aria-live="polite">
               {running ? (
                 'Running prediction…'
+              ) : predError ? (
+                'Predictions couldn’t be loaded'
               ) : forecast ? (
                 <><CheckIcon /> Prediction complete · {prediction.completedAt}</>
               ) : (
@@ -329,17 +333,17 @@ export default function App() {
               <div>
                 <h2>Air quality over time</h2>
                 <p className="sub">
-                  {loc.name} ·{' '}
+                  {loc.name} · Illustrative history ·{' '}
                   {pol.isAqi ? 'Daily air quality index (the higher of PM2.5 and ozone)' : `Daily mean ${pol.code} concentration`}
                 </p>
               </div>
             </div>
 
             <div className="stats">
-              <Stat label={`Latest observed · ${fmtShort(LAST_OBSERVED)}`} value={latest} unit={pol.unit} decimals={decimals} />
+              <Stat label={`Latest observed · ${fmtShort(latestDate)}`} value={latest} unit={pol.unit} decimals={decimals} />
               <Stat label="7-day average" value={weekAvg} unit={pol.unit} decimals={decimals} />
               <div className="stat">
-                <div className="stat-label">{isTomorrow ? 'Tomorrow' : fmtShort(targetDate)} vs. latest</div>
+                <div className="stat-label">{dayLabel} vs. latest</div>
                 {change === null ? (
                   <div className="stat-value muted">—</div>
                 ) : (
@@ -365,7 +369,7 @@ export default function App() {
               <div className="legend-items">
                 <span><i className="lg-line" /> Historical</span>
                 <span><i className="lg-dash" /> Forecast</span>
-                <span><i className="lg-box" /> 80% interval</span>
+                {showRange && <span><i className="lg-box" /> Model range</span>}
               </div>
               <span>
                 <i className="lg-who" />{' '}
@@ -376,11 +380,14 @@ export default function App() {
 
           <aside className="card outlook">
             <div className="outlook-head">
-              <h2>{isTomorrow ? 'Tomorrow’s outlook' : `${dateIdx + 1}-day outlook`}</h2>
+              <h2>{dayOffset === 0 ? 'Today’s outlook' : dayOffset === 1 ? 'Tomorrow’s outlook' : `${dayOffset}-day outlook`}</h2>
               <SparkleIcon className="outlook-icon" />
             </div>
             <div className="outlook-date">{fmtLong(targetDate)}</div>
-            <div className="crumbs">{loc.name} <span>/</span> {pol.code}</div>
+            <div className="crumbs">
+              {loc.name} <span>/</span> {pol.code}
+              {live && <> <span>/</span> {MODEL_LABELS[live.model] ?? live.model}</>}
+            </div>
 
             {forecast ? (
               <>
@@ -408,26 +415,30 @@ export default function App() {
                   </>
                 )}
 
-                <div className="interval">
-                  <div>
-                    <div className="interval-title">80% prediction interval</div>
-                    <div className="interval-sub">A likely range, not a guarantee</div>
+                {showRange && (
+                  <div className="interval">
+                    <div>
+                      <div className="interval-title">Model range</div>
+                      <div className="interval-sub">Lowest to highest of the 3 models, not a guarantee</div>
+                    </div>
+                    <div className="interval-value">
+                      {forecast.lo.toFixed(decimals)}–{forecast.hi.toFixed(decimals)}
+                    </div>
                   </div>
-                  <div className="interval-value">
-                    {forecast.lo.toFixed(decimals)}–{forecast.hi.toFixed(decimals)}
-                  </div>
-                </div>
+                )}
 
-                <div className="summary">
-                  <div className="summary-title">
-                    {change < 0 ? <TrendDownIcon /> : <TrendUpIcon />}
-                    {headline(change, isTomorrow)}
+                {change !== null && (
+                  <div className="summary">
+                    <div className="summary-title">
+                      {change < 0 ? <TrendDownIcon /> : <TrendUpIcon />}
+                      {headline(change, dayOffset)}
+                    </div>
+                    <p>
+                      {pol.noun} are expected to {change < 0 ? 'fall' : 'rise'} {Math.abs(change).toFixed(1)}% from
+                      yesterday’s observed {pol.isAqi ? 'value' : 'daily average'}.
+                    </p>
                   </div>
-                  <p>
-                    {pol.noun} are expected to {change < 0 ? 'fall' : 'rise'} {Math.abs(change).toFixed(1)}% from
-                    the latest observed daily {pol.isAqi ? 'value' : 'average'}.
-                  </p>
-                </div>
+                )}
               </>
             ) : (
               <div className="outlook-empty">
@@ -459,7 +470,7 @@ export default function App() {
         <footer className="footer" id="sources">
           <div>
             <div className="footer-title">aeris / Air quality prediction project</div>
-            <div className="footer-sub">Illustrative data and forecast · Not live monitoring data or health advice.</div>
+            <div className="footer-sub">Forecast from the project’s ML models · History chart is illustrative · Not health advice.</div>
           </div>
           <div className="footer-right">
             <div className="footer-links">
@@ -862,8 +873,8 @@ function WeatherIcon() {
   )
 }
 
-function headline(change, isTomorrow) {
-  const day = isTomorrow ? 'today' : 'the latest reading'
+function headline(change, dayOffset) {
+  const day = dayOffset === 0 ? 'yesterday' : 'the latest reading'
   if (Math.abs(change) < 2) return `Much the same as ${day}`
   if (change < 0) return `${change < -20 ? 'Noticeably' : 'A little'} clearer than ${day}`
   return `${change > 20 ? 'Noticeably' : 'A little'} hazier than ${day}`
@@ -1841,8 +1852,8 @@ function Stat({ label, value, unit, decimals = 1 }) {
     <div className="stat">
       <div className="stat-label">{label}</div>
       <div className="stat-value">
-        {value.toFixed(decimals)}
-        <span className="stat-unit">{unit}</span>
+        {value == null ? '—' : value.toFixed(decimals)}
+        {value != null && <span className="stat-unit">{unit}</span>}
       </div>
     </div>
   )
@@ -1999,7 +2010,7 @@ function TrendChart({ data, forecast, who, showDots, unit = UNIT, decimals = 1 }
           ))}
         {target && (
           <>
-            <polygon className="c-interval" points={intervalPts} />
+            {f.some((p) => p.hi !== p.lo) && <polygon className="c-interval" points={intervalPts} />}
             <polyline
               className="c-forecast"
               fill="none"

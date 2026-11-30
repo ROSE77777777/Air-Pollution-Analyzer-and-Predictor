@@ -3,7 +3,12 @@ import express from 'express'
 const router = express.Router()
 
 const COORDS = {
-  'san-diego': { lat: 32.7157, lon: -117.1611 },
+  'chula-vista': { lat: 32.6312, lon: -117.0591 },
+  'alpine': { lat: 32.8423, lon: -116.7683 },
+  'camp-pendleton': { lat: 33.217, lon: -117.3962 },
+  'donovan': { lat: 32.5782, lon: -116.9214 },
+  'san-diego-kearny-villa-rd': { lat: 32.8457, lon: -117.124 },
+  'el-cajon-lexington-elementary-school': { lat: 32.7896, lon: -116.9443 },
 }
 
 const DAILY = [

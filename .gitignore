@@ -7,3 +7,5 @@ node_modules
 *.pkl
 __pycache__/
 *.pyc
+.venv/
+!backend/machine-learning/data/predictions/*.json

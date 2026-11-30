@@ -35,7 +35,7 @@ SITES = ["Chula Vista", "Alpine", "Camp Pendleton", "Donovan",
          "El Cajon - Lexington Elementary School"]
 
 # set to False to skip api calls + reuse the newest saved files
-FETCH = False
+FETCH = True
 
 #########################################################
 # EPA AQI Categories and Ranges/ Breakpoints            #
