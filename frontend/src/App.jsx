@@ -164,7 +164,7 @@ export default function App() {
   const [locId, setLocId] = useState(LOCATIONS[0].id)
   const loc = LOCATIONS.find((l) => l.id === locId)
   const [polId, setPolId] = useState('aqi')
-  const [dateIdx, setDateIdx] = useState(0)
+  const [pickedDate, setPickedDate] = useState(FORECAST_DATES[0]) // date chosen in the picker
   const [tab, setTab] = useState(tabFromHash)
   const [running, setRunning] = useState(false)
   const [prediction, setPrediction] = useState(null) 
@@ -188,8 +188,11 @@ export default function App() {
   const series = live ? live.series[polId] : null
   const showRange = live?.model === 'average' // a single model has no range
   const forecastDates = series ? series.map((d) => d.date) : FORECAST_DATES
-  const forecast = series?.[dateIdx] ?? null
-  const targetDate = forecastDates[dateIdx] ?? forecastDates[0]
+  // The picker only chooses a date. Once a prediction is loaded, the panel and chart stay on the date
+  // that was last run (live.shownDate) until "Run prediction" is pressed again.
+  const shownIdx = series ? Math.max(0, series.findIndex((d) => toISO(d.date) === live.shownDate)) : 0
+  const forecast = series?.[shownIdx] ?? null
+  const targetDate = forecast ? forecast.date : pickedDate
   const dayOffset = daysBetween(TODAY, targetDate) // 0 = today, 1 = tomorrow
   const dayLabel = dayOffset === 0 ? 'Today' : dayOffset === 1 ? 'Tomorrow' : fmtShort(targetDate)
   // Yesterday's real reading, from the same file as the forecast. Before a prediction is loaded the
@@ -208,17 +211,22 @@ export default function App() {
       if (!res.ok) throw new Error(`Prediction request failed (${res.status})`)
       const data = await res.json()
       const made = new Date(data.generatedAt)
+      // dates arrive as 'YYYY-MM-DD' strings; the chart wants Date objects
+      const parsed = Object.fromEntries(
+        Object.entries(data.series).map(([id, rows]) => [id, rows.map((r) => ({ ...r, date: parseISO(r.date) }))]),
+      )
+      // show the date picked in the picker, or the first available day if the file doesn't have it
+      const dates = parsed.aqi.map((r) => r.date)
+      const shown = dates.find((d) => toISO(d) === toISO(pickedDate)) ?? dates[0]
       setPrediction({
         key: locId,
         observed: data.observed ?? null,
         model: data.model,
-        // dates arrive as 'YYYY-MM-DD' strings; the chart wants Date objects
-        series: Object.fromEntries(
-          Object.entries(data.series).map(([id, rows]) => [id, rows.map((r) => ({ ...r, date: parseISO(r.date) }))]),
-        ),
+        series: parsed,
+        shownDate: toISO(shown),
         completedAt: `${fmtShort(made)}, ${made.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
       })
-      setDateIdx(0)
+      setPickedDate(shown)
     } catch {
       setPredError(true)
     } finally {
@@ -292,14 +300,14 @@ export default function App() {
             <Field label="Prediction date" icon={<CalendarIcon />}>
               <input
                 type="date"
-                value={toISO(targetDate)}
+                value={toISO(pickedDate)}
                 min={toISO(forecastDates[0])}
                 max={toISO(forecastDates.at(-1))}
                 onClick={(e) => e.currentTarget.showPicker?.()}
                 onChange={(e) => {
                   if (!e.target.value) return
-                  const i = forecastDates.findIndex((d) => toISO(d) === e.target.value)
-                  if (i >= 0) setDateIdx(i)
+                  const picked = forecastDates.find((d) => toISO(d) === e.target.value)
+                  if (picked) setPickedDate(picked)
                 }}
               />
             </Field>
@@ -319,7 +327,11 @@ export default function App() {
               ) : predError ? (
                 'Predictions couldn’t be loaded'
               ) : forecast ? (
-                <><CheckIcon /> Prediction complete · {prediction.completedAt}</>
+                toISO(pickedDate) !== toISO(forecast.date) ? (
+                  <>Showing {fmtShort(forecast.date)} · Run prediction to view {fmtShort(pickedDate)}</>
+                ) : (
+                  <><CheckIcon /> Prediction complete · {prediction.completedAt}</>
+                )
               ) : (
                 'Run a prediction for this selection'
               )}
@@ -358,7 +370,7 @@ export default function App() {
 
             <TrendChart
               data={history.slice(-7)}
-              forecast={series ? series.slice(0, dateIdx + 1) : null}
+              forecast={series ? series.slice(0, shownIdx + 1) : null}
               who={pol.who}
               showDots
               unit={pol.unit}
