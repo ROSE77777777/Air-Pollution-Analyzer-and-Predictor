@@ -2401,3 +2401,19 @@
   font-size: 20px; /* Increase this to make the icons bigger */
   font-weight: 600;
 }
+
+/* ------ Terminology ------ */
+.wc-def {
+  max-width: 760px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.wc-def strong {
+  font-weight: 600;
+  color: var(--green-800);
+}

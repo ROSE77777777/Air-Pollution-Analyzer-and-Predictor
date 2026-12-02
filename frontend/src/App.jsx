@@ -917,6 +917,20 @@ const COMPARE_GROUPS = [...new Set(COMPARE_FACTORS.map((f) => f.group))]
 const DEFAULT_COMPARE = ['temp_max', 'temp_min', 'rh_mean', 'wind_mean', 'wind_max', 'precip', 'pressure']
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
+// Plain-language definitions shown under the chart for the hovered or pinned factor.
+// Keys match the ids in COMPARE_FACTORS; factors without an entry simply show no definition.
+const FACTOR_DEFS = {
+  rh_mean:
+    'How much water vapour the air holds compared with the most it could hold at that temperature, averaged over the day. 100% means the air is completely saturated.',
+  wind_mean: 'The average speed of the wind over the whole day, measured 10 m above the ground.',
+  precip:
+    'The total rain (and any other precipitation) that fell during the day. 1 mm means a layer of water 1 millimetre deep on flat ground.',
+  pressure:
+    'The average weight of the air pressing down at ground level over the day. Higher pressure usually means calm, settled weather; lower pressure often brings wind and clouds.',
+  radiation:
+    'The total energy from sunlight that reached the ground during the day. It is higher on clear, sunny days and lower when it is cloudy.',
+}
+
 /*
  * BACKEND HAND-OFF
  * Replace the body of this function with a call to the backend.
@@ -1360,6 +1374,12 @@ function IndexChart({ rows, series, factors, focus, onFocusSeries, pinned, onTog
           </div>
         )}
       </div>
+
+      {active && FACTOR_DEFS[active.f.id] && (
+        <p className="wc-def">
+          <strong>What is this?</strong> {FACTOR_DEFS[active.f.id]}
+        </p>
+      )}
 
       {showWind && <WindStrip rows={rows} W={W} pad={pad} colW={colW} x={x} hoverDay={hoverDay} onHoverDay={setHoverDay} />}
     </div>
