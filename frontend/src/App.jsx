@@ -72,15 +72,6 @@ function combineAqi(pm, o3) {
   return { value: Math.max(a, b), main: a >= b ? 'PM2.5' : 'Ozone' }
 }
 
-// SAMPLE DATA: AQI history built from the PM2.5 and ozone sample history.
-// Remove once the backend sends observed history.
-// (Ozone AQI officially uses an 8-hour average; the sample daily mean stands in for it here.)
-function makeAqiHistory(locId) {
-  const pm = makeHistory(locId, POLLUTANTS.find((p) => p.id === 'pm25'))
-  const o3 = makeHistory(locId, POLLUTANTS.find((p) => p.id === 'o3'))
-  return pm.map((d, i) => ({ date: d.date, ...combineAqi(d.value, o3[i].value) }))
-}
-
 // Which ML model the backend used (the backend defaults to gradient boosting)
 const MODEL_LABELS = {
   gradient_boosting: 'Gradient boosting',
@@ -118,37 +109,44 @@ const fmtLong = (d) =>
     year: 'numeric',
   })}`
 
-// FOR SAMPLE DATA PURPOSES (remove once backend is connected)
-function seed(str) {
-  let h = 1779033703 ^ str.length
-  for (let i = 0; i < str.length; i++) {
-    h = Math.imul(h ^ str.charCodeAt(i), 3432918353)
-    h = (h << 13) | (h >>> 19)
-  }
-  let a = h >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+// retrieves the aqi, ozone, and pm2.5 history for the past 7 days before the current day 
+async function retrieveHistory(locId, pol) {
+  try {
+    const res = await fetch(`/api/historical-predictions?site=${locId}`)
+    if (!res.ok) throw new Error(`History request failed (${res.status})`)
 
-function makeHistory(locId, pol) {
-  if (pol.isAqi) return makeAqiHistory(locId)
-  const r = seed(locId + pol.id)
-  const level = pol.base * (0.7 + r() * 0.6)
-  let v = level
-  const values = []
-  for (let i = 0; i < HISTORY_DAYS; i++) {
-    v = v + (level - v) * 0.35 + (r() - 0.5) * pol.base * 0.35
-    values.push(Math.max(1, round1(v)))
+    const data = await res.json()
+
+    // maps the dates with the each series in the list: aqi, pm25, o3 
+    const parsed = Object.fromEntries(
+      Object.entries(data.series).map(([id, rows]) => [
+        id,
+        rows.map((r) => ({ ...r, date: parseISO(r.date) }))
+      ]),
+    )
+
+    // returns the chosen pollutant values array 
+    let values = []
+    switch (pol.id) {
+      case 'o3': {
+        values = parsed.o3
+        break
+      }
+      case 'pm25': {
+        values = parsed.pm25
+        break
+      }
+      case 'aqi': {
+        values = parsed.aqi
+        break
+      }
+    }
+
+    return values
+
+  } catch (error) {
+    throw error
   }
-  // Match the Figma design for the default selection
-  if (locId === 'san-diego' && pol.id === 'pm25') {
-    values.splice(-7, 7, 16.1, 18.0, 14.1, 15.5, 19.2, 16.4, 14.1)
-  }
-  return values.map((value, i) => ({ date: addDays(LAST_AQ_OBSERVED, i - HISTORY_DAYS + 1), value }))
 }
 
 /* ------- APP FUNCTIONALITY ------- */
@@ -170,6 +168,7 @@ export default function App() {
   const [prediction, setPrediction] = useState(null) 
   const [tempUnit, setTempUnit] = useState('F')
   const [predError, setPredError] = useState(false)
+  const [history, setHistory] = useState([])
 
   // Follow the hash when it changes (tab links, browser back/forward)
   useEffect(() => {
@@ -181,9 +180,15 @@ export default function App() {
   const pol = POLLUTANTS.find((p) => p.id === polId)
   const decimals = pol.isAqi ? 0 : 1
 
-  const history = useMemo(() => makeHistory(locId, pol), [locId, pol])
-  const weekAvg = round1(avg(history.slice(-7).map((d) => d.value)))
-  // One request returns all three series (aqi, pm25, o3), so switching pollutant needs no new request
+  useEffect(() => {
+  let alive = true
+  retrieveHistory(locId, pol)
+    .then((values) => alive && setHistory(values ?? []))
+    .catch(() => alive && setHistory([]))
+  return () => { alive = false }
+  }, [locId, pol])
+  
+  const weekAvg = history.length ? round1(avg(history.slice(-7).map((d) => d.value))) : null  // One request returns all three series (aqi, pm25, o3), so switching pollutant needs no new request
   const live = prediction?.key === locId ? prediction : null
   const series = live ? live.series[polId] : null
   const showRange = live?.model === 'average' // a single model has no range
@@ -198,7 +203,7 @@ export default function App() {
   // Yesterday's real reading, from the same file as the forecast. Before a prediction is loaded the
   // card still shows the sample history; once loaded, a missing reading shows "—" instead of a made-up one.
   const observedValue = live?.observed?.[polId] ?? null
-  const latest = live ? observedValue : history.at(-1).value
+  const latest = live ? observedValue : (history.at(-1)?.value ?? null)
   const latestDate = live?.observed?.date ? parseISO(live.observed.date) : LAST_AQ_OBSERVED
   const change = forecast && latest > 0 ? ((forecast.mean - latest) / latest) * 100 : null
 
@@ -368,14 +373,18 @@ export default function App() {
               </div>
             </div>
 
-            <TrendChart
-              data={history.slice(-7)}
-              forecast={series ? series.slice(0, shownIdx + 1) : null}
-              who={pol.who}
-              showDots
-              unit={pol.unit}
-              decimals={decimals}
-            />
+            {history.length > 0 ? (
+  <TrendChart
+    data={history.slice(-7)}
+    forecast={series ? series.slice(0, shownIdx + 1) : null}
+    who={pol.who}
+    showDots
+    unit={pol.unit}
+    decimals={decimals}
+  />
+) : (
+  <div className="wc-empty">Loading history…</div>
+)}
 
             <div className="legend">
               <div className="legend-items">

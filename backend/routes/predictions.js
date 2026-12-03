@@ -7,6 +7,7 @@ const router = express.Router()
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const FILE = path.join(here, '..', 'machine-learning', 'data', 'predictions', 'aqi_predictions_latest.json')
+const FILE_2 = path.join(here, '..', 'machine-learning', 'data', 'predictions', 'aqi_predictions_historical_latest.json')
 
 const MODELS = ['linear_regression', 'random_forest', 'gradient_boosting']
 const DEFAULT_MODEL = 'gradient_boosting'
@@ -132,6 +133,47 @@ router.get('/predictions', async (req, res) => {
     model: requested, 
     site: { id: slug(site.site_name), name: site.site_name, lat: site.lat, lon: site.lon },
     observed: observedFor(site), 
+    series: { aqi, pm25, o3 },
+  })
+})
+
+router.get('/historical-predictions', async (req, res) => {
+  let raw
+  try {
+    raw = JSON.parse(await fs.readFile(FILE_2, 'utf8'))
+  } catch (err) {
+    console.error('Could not read historical file:', err.message)
+    return res.status(503).json({ error: 'No historical data available yet' })
+  }
+
+  const site = raw.sites?.find((s) => slug(s.site_name) === req.query.site)
+  if (!site) return res.status(404).json({ error: 'Unknown site' })
+  if (!Array.isArray(site.forecast)) {
+    return res.status(503).json({ error: site.status ?? 'No data for this site' })
+  }
+
+  const aqi = []
+  const pm25 = []
+  const o3 = []
+  for (const day of site.forecast) {
+    const pm = day.pm25?.predicted_concentration
+    const oz = day.ozone?.predicted_concentration
+    if (!isNum(pm) || !isNum(oz) || !isNum(day.overall_aqi?.aqi)) continue
+
+    pm25.push({ date: day.date, value: round1(pm) })
+    o3.push({ date: day.date, value: round1(oz * OZONE_PPM_TO_UGM3) })
+    aqi.push({
+      date: day.date,
+      value: day.overall_aqi.aqi,
+      main: day.overall_aqi.driving_pollutant === 'ozone' ? 'Ozone' : 'PM2.5',
+    })
+  }
+
+  if (!aqi.length) return res.status(503).json({ error: 'No usable historical data for this site' })
+
+  res.json({
+    generatedAt: raw.generated_at_utc,
+    site: { id: slug(site.site_name), name: site.site_name, lat: site.lat, lon: site.lon },
     series: { aqi, pm25, o3 },
   })
 })
