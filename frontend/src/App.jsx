@@ -279,7 +279,7 @@ export default function App() {
         <section className="hero">
           <div>
             <h1>A clearer view of the air ahead.</h1>
-            <p>Explore local air quality, understand the trends, and look up to {FORECAST_DAYS} days ahead.</p>
+            <p>Explore local air quality, understand the trends, and look up to {FORECAST_DAYS-1} days ahead.</p>
           </div>
           <div className="hero-meta">
             <div>Daily averages · Local time</div>
@@ -518,7 +518,6 @@ function MethodologyPage() {
     'Thursday',
     'Friday',
     'Saturday',
-    'Sunday',
   ]
 
   return (
@@ -569,7 +568,7 @@ function MethodologyPage() {
           <span className="method-number">02</span>
           <h2>One week, one day at a time</h2>
           <p>
-            The model forecasts PM2.5 and ozone for the next seven days.
+            The model forecasts PM2.5 and ozone for the current day and the next six days.
             Each day’s predicted values are used to predict the following day.
           </p>
         </div>
@@ -577,24 +576,23 @@ function MethodologyPage() {
         <div className="method-notice">
           <span>▦</span>
           <p>
-            If today is Sunday, the forecast begins on Monday and extends
-            through the following Sunday.
+            If today is Sunday, the forecast begins today and extends
+            through the following Saturday.
           </p>
           <strong>7 predicted days</strong>
         </div>
 
         <div className="forecast-example">
           <div className="forecast-labels">
-            <span>Sunday-to-Sunday example</span>
-            <span>□ Current-day inputs　 ■ Predicted values</span>
+            <span>Sunday-to-Saturday example</span>
           </div>
 
           <div className="forecast-flow">
-            <ForecastDay day="Sunday" label="Today / t" current />
+            <ForecastDay day="Sunday" label="Today / t+1" current />
             {days.map((day, index) => (
               <React.Fragment key={day}>
                 <span className="forecast-arrow">→</span>
-                <ForecastDay day={day} label={`Day ${index + 1} / t+${index + 1}`} />
+                <ForecastDay day={day} label={`Day ${index + 2} / t+${index + 2}`} />
               </React.Fragment>
             ))}
           </div>
@@ -608,11 +606,10 @@ function MethodologyPage() {
 
         <div className="method-explanations">
           <article>
-            <h3>Start with Monday</h3>
+            <h3>Start with Sunday</h3>
             <p>
-              Use the current-day inputs to predict Monday’s PM2.5 and ozone.
-              Monday is the first predicted day; today remains the starting
-              point, not part of the seven-day forecast.
+              Use the current-day prediction to predict Monday’s PM2.5 and ozone.
+              Sunday is the first predicted day and is part of the seven-day forecast.
             </p>
           </article>
           <article>
@@ -620,7 +617,7 @@ function MethodologyPage() {
             <p>
               Use Monday’s predicted PM2.5 and ozone to predict Tuesday.
               Continue day by day, using each day’s predicted values, until
-              the following Sunday.
+              the following Saturday.
             </p>
           </article>
         </div>
@@ -658,7 +655,7 @@ function ForecastDay({ day, label, current = false }) {
         <p>PM2.5<br />Ozone</p>
       </div>
       <span className="forecast-day-foot">
-        {current ? 'Current-day inputs' : 'Predicted values'}
+        {current ? 'Predicted values' : 'Predicted values'}
       </span>
     </div>
   )
