@@ -497,8 +497,10 @@ export default function App() {
             <div className="footer-links">
               <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">
               Open-Meteo <ArrowIcon /></a>
+              <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank" rel="noreferrer">
+              NASA FIRMS <ArrowIcon /></a>
               <a href="https://www.epa.gov/outdoor-air-quality-data/download-daily-data" target="_blank" rel="noreferrer">
-              EPA AQS Pre-Generated Data Files <ArrowIcon /></a>
+              EPA Download Daily Data <ArrowIcon /></a>
               <a href="https://www.who.int/publications/i/item/9789240034228" target="_blank" rel="noreferrer">
                 WHO guidelines <ArrowIcon />
               </a>
@@ -669,7 +671,7 @@ function DataSourcesPage() {
       subtitle: 'Forecast and historical weather API',
       category: 'WEATHER / FORECAST',
       description:
-        'Forecast and historical weather data through APIs, including temperature, humidity and wind.',
+        'Forecast and historical weather data through APIs, including temperature, humidity, and wind.',
       reason:
         'Weather patterns help explain how particles disperse or accumulate over time.',
       caveat:
@@ -679,18 +681,18 @@ function DataSourcesPage() {
       weather: true,
     },
     {
-      title: 'EPA AQS Pre-Generated Data Files',
-      tag: 'Observation input',
-      subtitle: 'Bulk air-quality monitoring records',
-      category: 'AIR QUALITY RECORDS',
+      title: 'NASA FIRMS',
+      tag: 'Fire input',
+      subtitle: 'Historical active fire download, hotspot archive download, and daily fire data API',
+      category: 'FIRE / SATELLITE OBSERVATIONS',
       description:
-        'Downloadable bulk air-quality monitoring records, including hourly, daily and annual summaries, grouped by pollutant and year.',
+        'Historical active fire and hotspot observations available for download. Additonally, daily fire data can be retrieved through fire API. Fire data includes attributes such as fire radiative power (FRP).',
       reason:
-        'Bulk records provide a foundation for historical pollutant trends and station metadata.',
+        'Fire activity and fire radiative power help account for wildfire presence and intensity, which can influence air pollution and particulate matter concentrations.',
       caveat:
-        'Downloaded files, selected pollutants, years and station coverage are not confirmed.',
-      link: 'https://aqs.epa.gov/aqsweb/airdata/download_files.html',
-      linkLabel: 'EPA AQS Pre-Generated Data Files',
+        'Archive downloads cover data older than the last 7 days and require authentication.',
+      link: 'https://firms.modaps.eosdis.nasa.gov/',
+      linkLabel: 'NASA-FIRMS.com',
     },
     {
       title: 'EPA Download Daily Data',
@@ -745,7 +747,7 @@ function DataSourcesPage() {
             <article className="source-card" key={source.title}>
               <div className="source-card-top">
                 <span className="source-icon">
-                  {source.weather ? <WeatherIcon /> : <LayersIcon />}
+                  {source.weather ? <WeatherIcon /> : source.title === "NASA FIRMS" ? <FireIcon /> : <LayersIcon />}
                 </span>
                 <span className="source-tag">{source.tag}</span>
               </div>
@@ -790,11 +792,22 @@ function DataSourcesPage() {
           <span className="workflow-arrow">→</span>
 
           <div className="workflow-step">
+            <FireIcon />
+            <div>
+              <h3>Fire input</h3>
+              <p>
+                Historical active fire download, hotspot archive download, and daily fire data API
+              </p>
+            </div>
+          </div>
+
+          <span className="workflow-arrow">→</span>
+
+          <div className="workflow-step">
             <LayersIcon />
             <div>
               <h3>Observation input</h3>
               <p>
-                Air-quality records from EPA AQS Pre-Generated Data
                 Files and EPA Download Daily Data.
               </p>
             </div>
@@ -837,10 +850,20 @@ function DataSourcesPage() {
               </p>
             </li>
             <li>
+              <strong>Fire detections are satellite observations, not confirmed fire perimeters</strong>
+              <p>
+                NASA FIRMS detects active fire and thermal anomalies using
+                satellite observations. Detection accuracy, spatial resolution,
+                cloud cover and satellite overpass frequency can affect
+                coverage. Fire detections do not necessarily represent the
+                full extent or intensity of a wildfire.
+              </p>
+            </li>
+            <li>
               <strong>Observation availability and quality vary by provider and location</strong>
               <p>
-                EPA AQS Pre-Generated Data Files and EPA Download Daily
-                Data are access routes to overlapping EPA records.
+                EPA AQS Download Daily Data are access 
+                routes to overlapping EPA records.
                 Station coverage, pollutant selection and preliminary
                 AirNow usage have not been verified.
               </p>
@@ -2136,4 +2159,11 @@ const ShieldIcon = () => (
 )
 const ArrowIcon = () => (
   <Svg size={12}><path d="M7 17 17 7M8 7h9v9" /></Svg>
+)
+
+const FireIcon = () => (
+  <Svg size={20}>
+    <path d="M12 22c4.4 0 7-3.1 7-7 0-3.2-2-5.5-4-7-0.2 2-1.2 3.2-2.5 4C12.5 7.5 10 4 7 2c.5 4-1 6-2.5 8.5C3.5 12 3 13.5 3 15c0 4 3.5 7 9 7z" />
+    <path d="M12 22c-2 0-3.5-1.5-3.5-3.5 0-1.5 1-3 2.5-4.5.5 1.5 1.5 2.5 2.5 3.5 1 1.5.5 4.5-1.5 4.5z" />
+  </Svg>
 )
