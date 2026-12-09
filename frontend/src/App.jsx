@@ -259,7 +259,11 @@ export default function App() {
                 key={id}
                 href={`#${id}`}
                 className={`tab ${tab === id ? 'is-active' : ''}`}
-                onClick={() => setTab(id)}
+                onClick={(e) => {
+                e.preventDefault()
+                setTab(id)
+                window.history.pushState(null, '', `#${id}`)
+              }}
               >
                 {label}
               </a>
@@ -1403,7 +1407,6 @@ function IndexChart({ rows, series, factors, focus, onFocusSeries, pinned, onTog
           </div>
         )}
       </div>
-
       {active && FACTOR_DEFS[active.f.id] && (
         <p className="wc-def">
           <strong>What is this?</strong> {FACTOR_DEFS[active.f.id]}
