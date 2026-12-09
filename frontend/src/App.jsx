@@ -1407,6 +1407,7 @@ function IndexChart({ rows, series, factors, focus, onFocusSeries, pinned, onTog
           </div>
         )}
       </div>
+      
       {active && FACTOR_DEFS[active.f.id] && (
         <p className="wc-def">
           <strong>What is this?</strong> {FACTOR_DEFS[active.f.id]}
